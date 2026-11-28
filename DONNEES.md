@@ -102,7 +102,7 @@ Réglages dans le dossier `donnees/` :
 - `sources.json` : un programme par boutique. L'adresse du flux (qui contient la clé Awin) va dans un **Secret GitHub** du nom indiqué, jamais dans ce fichier. `vendeur` reste `null` tant qu'un vrai flux n'a pas été vérifié : le flux est alors ignoré.
 - `produits.json` : les produits suivis (nom, catégorie) ; pour les écrans, aussi leurs caractéristiques vérifiées.
 - `avis.json`, `revendeurs.json` : uniquement des sources autorisées, avec `source`.
-- `semaine.json` : code-barres et nom du produit de la semaine.
+- `moment.json` : les articles du moment, affichés en premier sur l'accueil (nom, phrase courte, et le code-barres de chaque version). Sans code-barres ou sans offre en stock, l'article s'affiche avec « prix bientôt comparés ».
 
 Comportement :
 - aucun secret rempli → site et extension en démonstration (bandeau, Google ne l'indexe pas) ;

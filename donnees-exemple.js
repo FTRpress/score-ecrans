@@ -183,15 +183,5 @@ const catalogue = [
   },
 ];
 
-// Produit de la semaine (site) : n'importe quel produit, seulement comparé sur le prix.
-const produitSemaine = {
-  nom: 'Jeu vidéo fictif — édition standard (PS5)',
-  offres: [
-    { boutique: 'Boutique A', prix: 69.99, livraison: { prix: 0, delaiJours: 2 } },
-    { boutique: 'Boutique B', prix: 64.99, livraison: { prix: 4.99, delaiJours: 3 } },
-    { boutique: 'Boutique C', prix: 71.99, livraison: { prix: 0, delaiJours: 1 } },
-  ],
-};
-
 // Dans l'extension (sans `module`), `catalogue` et `revendeurs` restent lisibles par les scripts suivants.
-if (typeof module !== 'undefined') module.exports = { catalogue, revendeurs, produitSemaine };
+if (typeof module !== 'undefined') module.exports = { catalogue, revendeurs };

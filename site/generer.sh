@@ -10,7 +10,11 @@ JSC=/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers
 cd "$EXT"
 "$JSC" -e '
   load("moteur-score.js"); load("donnees-exemple.js"); load("site/construire-site.js");
-  const f = ConstruireSite.construireSite({ catalogue, revendeurs, moteur: MoteurScore, produitSemaine, demo: true });
+  // Articles du moment : sans flux en démonstration, donc sans prix
+  const moment = JSON.parse(readFile("donnees/moment.json")).articles || [];
+  const articlesMoment = moment.map((a) => ({ nom: a.nom, detail: a.detail || null,
+    versions: (a.versions || [{}]).map((v) => ({ plateforme: v.plateforme || null, offres: [] })) }));
+  const f = ConstruireSite.construireSite({ catalogue, revendeurs, moteur: MoteurScore, articlesMoment, demo: true });
   f["donnees.json"] = JSON.stringify({ version: 1, genereLe: new Date().toISOString(), demo: true, catalogue, revendeurs });
   print(JSON.stringify(f));
 ' | python3 -I -c '

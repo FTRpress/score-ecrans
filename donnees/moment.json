@@ -1,0 +1,13 @@
+{
+  "_aide": "Articles du moment, affichés en premier sur la page d'accueil, choisis à la main. Pour chaque article : son nom, une phrase courte (detail) et ses versions. Chaque version a son code-barres (EAN, sur la boîte ou la fiche produit) : le bot cherche ses offres en stock dans les flux des boutiques et les compare sur le prix livraison comprise. Tant que ean est null, l'article s'affiche avec « prix bientôt comparés ». Pour retirer un article, supprimez son bloc.",
+  "articles": [
+    {
+      "nom": "GTA 6 (Grand Theft Auto VI)",
+      "detail": "Sorti le 19 novembre 2026",
+      "versions": [
+        { "plateforme": "PS5", "ean": null },
+        { "plateforme": "Xbox Series X|S", "ean": null }
+      ]
+    }
+  ]
+}

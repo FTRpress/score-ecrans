@@ -164,14 +164,27 @@ function tableauOffres(liste) {
 </table>`;
 }
 
-function blocSemaine(produit) {
-  if (!produit?.offres?.length) return '';
-  return `<section class="semaine">
-<p class="etiquette">Le produit de la semaine</p>
-<h2>${esc(produit.nom)}</h2>
-<p>Où l'acheter au meilleur prix, livraison comprise :</p>
-${tableauOffres(produit.offres)}
-<p class="mention">Produit choisi par la rédaction. Comparaison sur le prix uniquement, parmi les boutiques suivies et les offres en stock.</p>
+// Articles du moment : en tête de l'accueil, comparés seulement sur le prix (pas de note sur 10).
+// Une version sans offre en stock s'affiche « prix bientôt comparés » : jamais de prix inventé.
+function blocMoment(articles) {
+  if (!articles?.length) return '';
+  const carte = (a) => {
+    const avecPrix = a.versions.filter((v) => v.offres?.length);
+    const sansPrix = a.versions.filter((v) => !v.offres?.length);
+    const plateformes = a.versions.map((v) => v.plateforme).filter(Boolean);
+    return `<li class="article-moment">
+  <h2>${esc(a.nom)}</h2>
+  ${a.detail || plateformes.length ? `<p class="moment-detail">${[a.detail, plateformes.length ? `sur ${plateformes.join(' et ')}` : null].filter(Boolean).map(esc).join(', ')}</p>` : ''}
+  ${avecPrix.map((v) => `${v.plateforme ? `<h3>${esc(v.plateforme)}</h3>` : ''}
+  <p>Où l'acheter au meilleur prix, livraison comprise :</p>
+  ${tableauOffres(v.offres)}`).join('')}
+  ${sansPrix.length ? `<p class="moment-attente">${sansPrix.some((v) => v.plateforme) && avecPrix.length ? `${esc(sansPrix.map((v) => v.plateforme).filter(Boolean).join(', '))} : ` : ''}Prix bientôt comparés : ils arriveront dès que les boutiques partenaires nous les enverront.</p>` : ''}
+</li>`;
+  };
+  return `<section class="moment" aria-labelledby="titre-moment">
+<p class="etiquette" id="titre-moment">Les articles du moment</p>
+<ul class="moment-liste">${articles.map(carte).join('')}</ul>
+<p class="mention">Choisis par la rédaction. Comparaison sur le prix uniquement, parmi les boutiques suivies et les offres en stock.</p>
 </section>`;
 }
 
@@ -297,7 +310,7 @@ function pageMentions() {
 
 // ---------- Assemblage ----------
 
-function construireSite({ catalogue, revendeurs, moteur, produitSemaine = null, maintenant = new Date(), demo = true }) {
+function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], maintenant = new Date(), demo = true }) {
   const usages = Object.keys(USAGES);
   const ecrans = catalogue.filter((p) => moteur.categorieDe(p) === 'ecran');
   const resultats = Object.fromEntries(usages.map((u) => [u, moteur.classer(catalogue, revendeurs, u, 'ecran')]));
@@ -348,8 +361,8 @@ ${classement(c.resultats, ficheDe, vide, 3, false)}
   ajouter('index.html', `${NOM_SITE} : les meilleurs produits notés sur 10`,
     'Les produits les mieux notés sur 10 par catégorie, avec le meilleur prix livraison comprise.',
     `<h1>Les meilleurs produits, notés sur 10</h1>
+${blocMoment(articlesMoment)}
 <p class="intro">Chaque produit est noté sur 10 selon le prix, les avis, la livraison et la fiabilité, et comparé seulement aux produits de sa catégorie.</p>
-${blocSemaine(produitSemaine)}
 ${sections || `<p>${vide}</p>`}`);
 
   if (ecrans.length) {

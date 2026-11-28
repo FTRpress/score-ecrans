@@ -25,21 +25,23 @@ const csv = [ENTETE,
 const base = {
   sources: [{ boutique: 'Boutique A', secret: 'FLUX_A', vendeur: 'direct' }, { boutique: 'Boutique B', secret: 'FLUX_B', vendeur: null }],
   produits: { [ECRAN]: { nom: 'Écran test', specs: exemple.catalogue[0].specs } },
-  avis: {}, revendeurs: {}, semaine: { ean: JEU, nom: 'Jeu test' },
+  avis: {}, revendeurs: {}, moment: { articles: [{ nom: 'Jeu test', detail: 'Sorti hier', versions: [{ plateforme: 'PS5', ean: JEU }, { plateforme: 'Xbox', ean: null }] }] },
   exemple, adaptateur, maintenant,
 };
 
 // 1. Aucun secret : démonstration signalée
 let r = preparer({ ...base, telechargements: {} });
-verifier('sans flux : démonstration', [r.demo, r.catalogue.length, Boolean(r.produitSemaine)], [true, exemple.catalogue.length, true]);
+verifier('sans flux : démonstration', [r.demo, r.catalogue.length], [true, exemple.catalogue.length]);
+verifier('sans flux : article du moment sans prix inventé', r.articlesMoment.map((a) => [a.nom, a.versions.map((v) => v.offres.length)]), [['Jeu test', [0, 0]]]);
 
 // 2. Flux valide : vraies données seulement
 r = preparer({ ...base, telechargements: { 'Boutique A': { csv, collecteLe } } });
 verifier('flux réel : pas de démo', r.demo, false);
 verifier('flux réel : seul l\'écran suivi est au catalogue', r.catalogue.map((p) => p.nom), ['Écran test']);
 verifier('flux réel : lien de l\'offre gardé', r.catalogue[0].offres[0].lien, 'https://exemple.test/ecran');
-verifier('produit de la semaine : offre en stock seulement', r.produitSemaine.offres.map((o) => o.prix), [64.99]);
-verifier('produit de la semaine : pas mélangé aux écrans', r.catalogue.some((p) => p.nom === 'Jeu test'), false);
+verifier('article du moment : offre en stock seulement', r.articlesMoment[0].versions[0].offres.map((o) => o.prix), [64.99]);
+verifier('article du moment : version sans code-barres sans prix', r.articlesMoment[0].versions[1].offres, []);
+verifier('article du moment : pas mélangé au catalogue', r.catalogue.some((p) => p.nom.startsWith('Jeu test')), false);
 
 // 3. Réglage vendeur non vérifié : flux ignoré, et erreur s'il n'y a que lui
 r = preparer({ ...base, telechargements: { 'Boutique B': { csv, collecteLe } } });
@@ -57,15 +59,16 @@ r = preparer({ ...base, sources: [base.sources[0], { boutique: 'Boutique C', sec
   telechargements: { 'Boutique A': { csv, collecteLe }, 'Boutique C': { erreur: 'délai dépassé' } } });
 verifier('un flux sur deux : publié', [Boolean(r.erreur), r.catalogue.length], [false, 1]);
 
-// 6. Code-barres de la semaine invalide : signalé, pas de bloc
-r = preparer({ ...base, semaine: { ean: '123', nom: 'x' }, telechargements: { 'Boutique A': { csv, collecteLe } } });
-verifier('semaine invalide : pas de bloc', r.produitSemaine, null);
+// 6. Code-barres d'un article du moment invalide : signalé, article sans prix
+r = preparer({ ...base, moment: { articles: [{ nom: 'x', versions: [{ ean: '123' }] }] }, telechargements: { 'Boutique A': { csv, collecteLe } } });
+verifier('article du moment invalide : signalé, sans prix', [r.journal.some((l) => l.includes('invalide')), r.articlesMoment[0].versions[0].offres], [true, []]);
 
 // 7. Le site se construit avec de vraies données, sans « noindex », avec le lien affilié signalé
 r = preparer({ ...base, telechargements: { 'Boutique A': { csv, collecteLe } } });
-const site = construireSite({ catalogue: r.catalogue, revendeurs: r.revendeurs, moteur, produitSemaine: r.produitSemaine, maintenant, demo: r.demo });
+const site = construireSite({ catalogue: r.catalogue, revendeurs: r.revendeurs, moteur, articlesMoment: r.articlesMoment, maintenant, demo: r.demo });
 verifier('site réel : indexable', site['index.html'].includes('noindex'), false);
-verifier('site réel : produit de la semaine affiché', site['index.html'].includes('Jeu test'), true);
+verifier('site réel : article du moment affiché', site['index.html'].includes('Les articles du moment') && site['index.html'].includes('Jeu test'), true);
+verifier('site réel : version sans prix annoncée', site['index.html'].includes('Xbox : Prix bientôt comparés'), true);
 verifier('site réel : lien affilié signalé', site['index.html'].includes('rel="sponsored noopener"') && site['index.html'].includes('Lien affilié'), true);
 verifier('site réel : écran incomplet non classé', site['meilleurs-ecrans.html'].includes('Non classés'), true);
 verifier('site réel : accueil par catégorie', site['index.html'].includes('Tout le classement Écrans PC'), true);

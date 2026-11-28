@@ -60,7 +60,7 @@ async function principal() {
     produits: lireJson('produits.json').produits,
     avis: lireJson('avis.json').avis,
     revendeurs: lireJson('revendeurs.json').revendeurs,
-    semaine: lireJson('semaine.json'),
+    moment: lireJson('moment.json'),
     exemple, adaptateur,
   });
   resultat.journal.forEach((l) => console.log(l));
@@ -73,7 +73,7 @@ async function principal() {
 
   const maintenant = new Date();
   const fichiers = construireSite({ catalogue: resultat.catalogue, revendeurs: resultat.revendeurs, moteur,
-    produitSemaine: resultat.produitSemaine, maintenant, demo: resultat.demo });
+    articlesMoment: resultat.articlesMoment, maintenant, demo: resultat.demo });
   fichiers['donnees.json'] = JSON.stringify({
     version: 1, genereLe: maintenant.toISOString(), demo: resultat.demo,
     catalogue: resultat.catalogue, revendeurs: resultat.revendeurs,

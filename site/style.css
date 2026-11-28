@@ -67,11 +67,19 @@ h2 { margin: 36px 0 12px; font-size: 1.3rem; font-weight: 600; }
 .pastille.faible { background: var(--faible-fond); color: var(--faible); }
 .pastille.vide { background: var(--surface); color: var(--doux); font-weight: 500; }
 
-/* Produit de la semaine */
-.semaine { margin: 20px 0 8px; padding: 18px; border-radius: 10px; background: var(--surface); }
-.semaine h2 { margin: 2px 0 8px; }
-.semaine .etiquette { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--doux); }
-.semaine table { border: 0; }
+/* Articles du moment : bloc sombre en tête de l'accueil */
+.moment { margin: 16px 0 28px; padding: 22px 24px; border-radius: 12px; background: var(--accent); color: var(--accent-texte); }
+.moment .etiquette { margin: 0; font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.7; }
+.moment-liste { margin: 0; padding: 0; list-style: none; }
+.article-moment { padding: 10px 0 4px; }
+.article-moment + .article-moment { border-top: 1px solid color-mix(in srgb, var(--accent-texte) 20%, transparent); }
+.article-moment h2 { margin: 4px 0 2px; font-size: 1.7rem; font-weight: 600; letter-spacing: -0.01em; }
+.article-moment h3 { margin: 16px 0 6px; font-size: 1rem; }
+.moment-detail { margin: 0 0 8px; opacity: 0.8; }
+.moment-attente { display: inline-block; margin: 6px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent-texte) 12%, transparent); font-size: 0.9rem; }
+.moment table { color: var(--texte); }
+.moment table a { color: inherit; }
+.moment .mention { display: block; margin: 14px 0 0; color: inherit; opacity: 0.6; }
 
 /* Classement */
 .classement { margin: 16px 0; padding: 0; list-style: none; }
@@ -123,6 +131,8 @@ footer p { margin: 6px 0; }
 /* Téléphone : le tableau des offres passe en lignes empilées */
 @media (max-width: 600px) {
   h1 { font-size: 1.5rem; }
+  .moment { padding: 18px; }
+  .article-moment h2 { font-size: 1.4rem; }
   .offres thead { display: none; }
   .offres tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid var(--bord); }
   .offres td { border: 0; padding: 4px 12px; }
