@@ -4,7 +4,7 @@
   const NOMBRE_AFFICHE = 3;
   // Adresse du fichier publié chaque jour par le bot, ex. 'https://PSEUDO.github.io/score-ecrans/donnees.json'.
   // Vide, ou site injoignable : l'extension utilise les données d'exemple intégrées.
-  const URL_DONNEES = '';
+  const URL_DONNEES = 'https://ftrpress.github.io/score-ecrans/donnees.json';
   // Les données d'exemple n'ont pas de lien : on ouvre une page d'exemple (jamais avec de vraies données).
   const LIEN_DEMO = 'https://example.com/';
   let donnees = { catalogue, revendeurs, demo: true };
