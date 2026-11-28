@@ -10,7 +10,8 @@
   let donnees = { catalogue, revendeurs, demo: true };
   const NOMS = { prix: 'Prix', avis: 'Avis', qualite: 'Qualité', livraison: 'Livraison', fiabilite: 'Fiabilité' };
 
-  const choix = document.getElementById('usage');
+  const choix = document.querySelector('.usages');
+  const usage = () => choix.querySelector('input:checked').value;
   const liste = document.getElementById('liste');
   const boutonReconnaitre = document.getElementById('reconnaitre');
   const etat = document.getElementById('etat');
@@ -41,29 +42,74 @@
     else window.open(lien, '_blank', 'noopener');
   }
 
-  function carte(r, rang) {
-    const li = element('li');
-    const titre = element('div', undefined, 'titre');
-    titre.append(element('span', `${rang}. ${r.nom}`), element('span', `${nombre(r.noteGlobale)}/10`, 'note'));
-    const offre = r.meilleureOffre;
-    li.append(titre, element('p', `${prix(offre.prixTotal)} € livraison comprise chez ${offre.boutique}`));
+  // Couleur de la note, comme sur le site : vert (bon), orange (moyen), rouge (faible)
+  const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
 
+  function pastille(note) {
+    const p = element('span', nombre(note), `pastille ${niveau(note)}`);
+    p.append(element('small', '/10'));
+    return p;
+  }
+
+  // « Modèle B — 27" QHD IPS 165 Hz » : nom en gras, caractéristiques en dessous
+  function blocNom(nomComplet) {
+    const [nom, ...reste] = nomComplet.split(' — ');
+    const bloc = element('span', undefined, 'nom');
+    bloc.append(element('strong', nom));
+    if (reste.length) bloc.append(element('small', reste.join(' — ')));
+    return bloc;
+  }
+
+  function lignePrix(offre) {
+    const p = element('p', undefined, 'prix');
+    const j = offre.livraison?.delaiJours;
+    const delai = Number.isFinite(j) ? ` · livré en ${j} j` : '';
+    p.append(element('strong', `${prix(offre.prixTotal)} €`), element('span', `livraison comprise · ${offre.boutique}${delai}`));
+    return p;
+  }
+
+  function detailNote(r) {
     const details = element('details');
-    details.append(element('summary', `Pourquoi cette note ? (confiance ${r.confiance})`));
-    for (const [cle, c] of Object.entries(r.criteres)) details.append(element('p', `${NOMS[cle]} : ${c.note === null ? 'non disponible' : `${nombre(c.note)}/10`}`));
-    li.append(details);
+    details.append(element('summary', 'Pourquoi cette note ?'));
+    const ul = element('ul', undefined, 'criteres');
+    for (const [cle, c] of Object.entries(r.criteres)) {
+      const li = element('li');
+      const barre = element('span', undefined, `barre ${c.note === null ? '' : niveau(c.note)}`);
+      const rempli = element('span');
+      rempli.style.width = `${c.note === null ? 0 : c.note * 10}%`;
+      barre.append(rempli);
+      li.append(element('span', NOMS[cle]), barre,
+        element('span', c.note === null ? 'n. d.' : nombre(c.note), c.note === null ? 'valeur na' : 'valeur'));
+      ul.append(li);
+    }
+    details.append(ul, element('p', `Confiance dans ces données : ${r.confiance}.`, 'confiance'));
+    return details;
+  }
+
+  function carte(r, rang) {
+    const li = element('li', undefined, 'carte');
+    const haut = element('div', undefined, 'carte-haut');
+    haut.append(element('span', String(rang), 'rang'), blocNom(r.nom), pastille(r.noteGlobale));
+    const offre = r.meilleureOffre;
+    li.append(haut, lignePrix(offre), detailNote(r));
 
     const lien = offre.lien ?? (donnees.demo ? LIEN_DEMO : null);
-    const bouton = element('button', `Voir l'offre chez ${offre.boutique}`);
-    if (/^https:\/\//.test(lien ?? '')) bouton.addEventListener('click', () => ouvrir(lien));
-    else bouton.disabled = true;
+    const bouton = element('button', `Voir l'offre chez ${offre.boutique}`, 'principal');
+    bouton.type = 'button';
     li.append(bouton);
+    if (/^https:\/\//.test(lien ?? '')) {
+      bouton.addEventListener('click', () => ouvrir(lien));
+      if (!donnees.demo) li.append(element('span', 'Lien affilié', 'mention'));
+    } else {
+      bouton.disabled = true;
+      bouton.textContent = 'Lien bientôt disponible';
+    }
     return li;
   }
 
   // Sans écran reconnu : les mieux notés. Sinon : seulement ceux qui ont une note supérieure.
   function afficher() {
-    const resultats = MoteurScore.classer(donnees.catalogue, donnees.revendeurs, choix.value);
+    const resultats = MoteurScore.classer(donnees.catalogue, donnees.revendeurs, usage());
     let classes = resultats.filter((r) => r.complete);
     let titre = 'Les mieux notés';
     let vide = 'Données insuffisantes pour établir un classement.';
@@ -82,7 +128,7 @@
 
     titreListe.textContent = titre;
     liste.replaceChildren(...classes.slice(0, NOMBRE_AFFICHE).map((r, i) => carte(r, i + 1)));
-    if (!classes.length) liste.append(element('li', vide));
+    if (!classes.length) liste.append(element('li', vide, 'vide'));
   }
 
   async function reconnaitrePage() {
@@ -107,7 +153,8 @@
   async function chargerDonnees() {
     if (!URL_DONNEES) return;
     try {
-      const reponse = await fetch(URL_DONNEES, { cache: 'no-cache' });
+      // 5 secondes maximum : au-delà, on affiche les données intégrées plutôt que de faire attendre
+      const reponse = await fetch(URL_DONNEES, { cache: 'no-cache', signal: AbortSignal.timeout(5000) });
       const d = await reponse.json();
       if (Array.isArray(d.catalogue) && d.revendeurs && typeof d.revendeurs === 'object') {
         donnees = { catalogue: d.catalogue, revendeurs: d.revendeurs, demo: d.demo !== false, genereLe: d.genereLe };
@@ -120,7 +167,17 @@
     }
   }
 
+  // L'usage choisi est retenu pour la prochaine ouverture (sur cet ordinateur seulement).
+  try {
+    const memorise = localStorage.getItem('usage');
+    const case_ = memorise && choix.querySelector(`input[value="${CSS.escape(memorise)}"]`);
+    if (case_) case_.checked = true;
+  } catch { /* stockage indisponible : on garde « Polyvalent » */ }
+
   boutonReconnaitre.addEventListener('click', reconnaitrePage);
-  choix.addEventListener('change', afficher);
+  choix.addEventListener('change', () => {
+    try { localStorage.setItem('usage', usage()); } catch { /* sans importance */ }
+    afficher();
+  });
   chargerDonnees().then(afficher);
 })();

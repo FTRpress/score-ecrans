@@ -60,6 +60,13 @@ function menu(pages, actif) {
     `<li><a href="${f}"${f === actif ? ' aria-current="page"' : ''}>${esc(t)}</a></li>`).join('')}</ul></nav>`;
 }
 
+// Même logo que l'extension (popup.html) : un écran avec des barres de notes
+const LOGO = `<svg class="logo-image" viewBox="0 0 32 32" aria-hidden="true">
+<rect width="32" height="32" rx="8" class="logo-fond"/>
+<rect x="5.5" y="7.5" width="21" height="14" rx="2.5" class="logo-trait"/>
+<path d="M12 25.5h8M16 21.5v4M11 18v-2M14.3 18v-3.5M17.7 18v-5M21 18v-6.5" class="logo-trait"/>
+</svg>`;
+
 function gabarit({ titre, description, fichier, contenu, pages, demo, maintenant }) {
   return `<!doctype html>
 <html lang="fr">
@@ -68,11 +75,12 @@ function gabarit({ titre, description, fichier, contenu, pages, demo, maintenant
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(titre)}${fichier === 'index.html' ? '' : ` | ${NOM_SITE}`}</title>
 <meta name="description" content="${esc(description)}">
-${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="stylesheet" href="style.css">
+${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="entete">
-  <a class="logo" href="index.html">${NOM_SITE}</a>
+  <a class="logo" href="index.html">${LOGO}<span><strong>${NOM_SITE}</strong><small>Le meilleur choix, noté sur 10</small></span></a>
   ${menu(pages, fichier)}
 </header>
 ${demo ? '<p class="demo"><strong>Site en construction.</strong> Les écrans, prix, boutiques et avis de cette version sont inventés pour la démonstration.</p>' : ''}

@@ -25,7 +25,7 @@ for nom in os.listdir(sortie):
 for nom, contenu in fichiers.items():
     with open(os.path.join(sortie, nom), "w", encoding="utf-8") as f:
         f.write(contenu)
-for nom in ("style.css", "contact.js"):
+for nom in ("style.css", "contact.js", "favicon.svg"):
     shutil.copy(os.path.join(source, nom), os.path.join(sortie, nom))
 print(len(fichiers), "pages generees dans", sortie)
 ' "$SORTIE" "$ICI"

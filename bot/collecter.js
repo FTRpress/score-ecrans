@@ -82,7 +82,7 @@ async function principal() {
   fs.rmSync(sortie, { recursive: true, force: true });
   fs.mkdirSync(sortie, { recursive: true });
   for (const [nom, contenu] of Object.entries(fichiers)) fs.writeFileSync(path.join(sortie, nom), contenu);
-  for (const nom of ['style.css', 'contact.js']) fs.copyFileSync(path.join(RACINE, 'site', nom), path.join(sortie, nom));
+  for (const nom of ['style.css', 'contact.js', 'favicon.svg']) fs.copyFileSync(path.join(RACINE, 'site', nom), path.join(sortie, nom));
   console.log(`${Object.keys(fichiers).length} fichiers écrits dans ${sortie}${resultat.demo ? ' (démonstration)' : ''}.`);
 }
 
