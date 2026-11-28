@@ -1,0 +1,9 @@
+{
+  "_aide": "Un programme par boutique. 'secret' = nom du Secret GitHub qui contient l'adresse du flux (elle contient votre clé Awin : ne jamais l'écrire ici). 'vendeur' reste null tant qu'on n'a pas vérifié dans un vrai flux qui vend : 'direct' si TOUT est vendu par la boutique, sinon { \"colonne\": \"...\", \"directs\": [\"...\"] }.",
+  "programmes": [
+    { "boutique": "Fnac", "secret": "FLUX_FNAC", "vendeur": null },
+    { "boutique": "Darty", "secret": "FLUX_DARTY", "vendeur": null },
+    { "boutique": "Boulanger", "secret": "FLUX_BOULANGER", "vendeur": null },
+    { "boutique": "LDLC", "secret": "FLUX_LDLC", "vendeur": null }
+  ]
+}

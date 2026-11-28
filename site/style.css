@@ -1,0 +1,118 @@
+:root {
+  --fond: #f6f6f3;
+  --carte: #ffffff;
+  --texte: #1b1b1a;
+  --doux: #5b5b57;
+  --bord: #e1e1db;
+  --accent: #1458c4;
+  --accent-texte: #ffffff;
+  --bon: #0b6b3a;     --bon-fond: #e3f4ea;
+  --moyen: #8a5a00;   --moyen-fond: #fbefd6;
+  --faible: #a1261c;  --faible-fond: #fbe4e1;
+  --demo: #fff3cd;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #121313;
+    --carte: #1c1d1e;
+    --texte: #ecece8;
+    --doux: #a6a6a0;
+    --bord: #313234;
+    --accent: #7aa7ff;
+    --accent-texte: #0d1a33;
+    --bon: #6fdc9c;     --bon-fond: #183325;
+    --moyen: #f2c46b;   --moyen-fond: #3a2f17;
+    --faible: #ff9a8f;  --faible-fond: #3d1f1c;
+    --demo: #3a3317;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fond); color: var(--texte); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+main, .entete, footer, .demo { max-width: 820px; margin-left: auto; margin-right: auto; padding-left: 16px; padding-right: 16px; }
+main { padding-bottom: 48px; }
+
+/* En-tête et menu */
+.entete { padding-top: 20px; padding-bottom: 12px; }
+.logo { font-weight: 700; font-size: 1.25rem; color: var(--texte); text-decoration: none; }
+nav ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+nav a { display: block; padding: 4px 12px; border: 1px solid var(--bord); border-radius: 999px; background: var(--carte); color: var(--texte); font-size: 0.9rem; text-decoration: none; }
+nav a[aria-current="page"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.demo { margin-top: 8px; margin-bottom: 8px; }
+.demo { padding-top: 10px; padding-bottom: 10px; border-radius: 8px; background: var(--demo); font-size: 0.95rem; }
+
+h1 { margin: 24px 0 8px; font-size: 1.9rem; line-height: 1.2; }
+h2 { margin: 36px 0 12px; font-size: 1.3rem; }
+.intro { color: var(--doux); }
+.fil { margin: 16px 0 0; font-size: 0.9rem; color: var(--doux); }
+
+/* Notes */
+.pastille { display: inline-block; min-width: 3.2em; padding: 2px 8px; border-radius: 8px; font-weight: 700; text-align: center; white-space: nowrap; }
+.pastille small { font-weight: 500; opacity: 0.8; }
+.pastille.bon { background: var(--bon-fond); color: var(--bon); }
+.pastille.moyen { background: var(--moyen-fond); color: var(--moyen); }
+.pastille.faible { background: var(--faible-fond); color: var(--faible); }
+.pastille.vide { background: var(--bord); color: var(--doux); font-weight: 500; }
+
+/* Produit de la semaine */
+.semaine { margin: 20px 0 8px; padding: 16px; border: 2px solid var(--accent); border-radius: 12px; background: var(--carte); }
+.semaine h2 { margin: 2px 0 8px; }
+.semaine .etiquette { margin: 0; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.semaine table { border: 0; }
+
+/* Classement */
+.classement { margin: 16px 0; padding: 0; list-style: none; }
+.carte { margin-bottom: 14px; padding: 16px; border: 1px solid var(--bord); border-radius: 12px; background: var(--carte); }
+.carte-haut { display: flex; align-items: center; gap: 12px; }
+.carte-haut h3 { flex: 1; margin: 0; font-size: 1.1rem; }
+.carte-haut h3 a { color: var(--texte); text-decoration: none; }
+.carte-haut h3 a:hover { text-decoration: underline; }
+.carte-haut .pastille { font-size: 1.2rem; }
+.rang { display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%; background: var(--fond); font-weight: 700; flex: none; }
+.offre { margin: 10px 0; }
+.mini-criteres { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px; padding: 0; list-style: none; font-size: 0.85rem; color: var(--doux); }
+.mini-criteres li { display: flex; align-items: center; gap: 6px; }
+.mini-criteres .pastille { min-width: 0; padding: 0 6px; font-size: 0.8rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.bouton { display: inline-block; padding: 9px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-texte); font-weight: 600; text-decoration: none; }
+.bouton.inactif { background: var(--bord); color: var(--doux); font-weight: 500; }
+.mention { font-size: 0.8rem; color: var(--doux); }
+.secondaire { font-size: 0.95rem; }
+.liste-simple { padding-left: 20px; }
+
+/* Fiche produit */
+.notes-usages { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 8px; padding: 0; list-style: none; }
+.notes-usages li { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); }
+.confiance { color: var(--doux); font-size: 0.95rem; }
+table { width: 100%; border-collapse: collapse; background: var(--carte); border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
+th, td { padding: 10px 12px; border-bottom: 1px solid var(--bord); text-align: left; vertical-align: top; }
+tbody tr:last-child th, tbody tr:last-child td { border-bottom: 0; }
+thead th { font-size: 0.85rem; color: var(--doux); font-weight: 600; }
+td small { color: var(--doux); }
+.offres .bouton { padding: 6px 12px; font-size: 0.9rem; }
+.critere { margin: 12px 0; padding: 12px 16px; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); }
+.critere-haut { display: flex; justify-content: space-between; align-items: center; }
+.critere-haut h3 { margin: 0; font-size: 1.05rem; }
+.critere ul { margin: 8px 0 0; padding-left: 20px; color: var(--doux); }
+.specs th { width: 40%; font-weight: 600; }
+
+/* Pages de texte */
+.definitions dt { font-weight: 700; margin-top: 12px; }
+.definitions dd { margin: 2px 0 0; }
+.poids td, .poids th { text-align: center; }
+.poids tbody th { text-align: left; }
+.encadre, .bandeau-info { padding: 14px 18px; border: 1px solid var(--bord); border-left: 4px solid var(--accent); border-radius: 10px; background: var(--carte); }
+
+footer { padding-top: 16px; padding-bottom: 40px; border-top: 1px solid var(--bord); color: var(--doux); font-size: 0.9rem; }
+footer p { margin: 6px 0; }
+
+/* Téléphone : le tableau des offres passe en lignes empilées */
+@media (max-width: 600px) {
+  h1 { font-size: 1.5rem; }
+  .offres thead { display: none; }
+  .offres tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid var(--bord); }
+  .offres td { border: 0; padding: 4px 12px; }
+  .offres td.boutique, .offres td:last-child { grid-column: 1 / -1; }
+  .offres td.boutique { font-weight: 700; }
+  .offres td[data-titre]::before { content: attr(data-titre); display: block; font-size: 0.8rem; color: var(--doux); }
+}

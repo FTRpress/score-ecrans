@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Meilleurs écrans</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <h1>Les écrans les mieux notés</h1>
+  <p class="alerte" id="alerte">Démonstration : écrans, prix et avis inventés. Les boutons ouvrent une page d'exemple, sans lien affilié.</p>
+
+  <label for="usage">Votre usage</label>
+  <select id="usage">
+    <option value="polyvalent">Polyvalent</option>
+    <option value="jeu">Jeu</option>
+    <option value="bureautique">Bureautique</option>
+  </select>
+
+
+  <button id="reconnaitre" type="button">Reconnaître l'écran de cette page</button>
+  <p class="aide">Au clic, l'extension cherche les codes-barres déclarés par la page. Elle n'envoie et n'enregistre rien.</p>
+  <p id="etat" role="status"></p>
+
+  <h2 id="titre-liste"></h2>
+  <ol id="liste"></ol>
+  <p class="aide">Classement selon la note sur 10. Seuls les écrans dont les 5 critères sont complets sont classés.</p>
+
+  <!-- L'ordre compte : le moteur et les données avant popup.js -->
+  <script src="moteur-score.js"></script>
+  <script src="donnees-exemple.js"></script>
+  <script src="reconnaissance.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+{
+  "_aide": "Produit de la semaine, choisi à la main : son code-barres (EAN, sur la boîte ou la fiche produit) et son nom. Le bot cherche ses offres en stock dans les flux et les compare sur le prix livraison comprise. Laisser ean à null pour ne rien afficher.",
+  "ean": null,
+  "nom": null
+}

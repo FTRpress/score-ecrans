@@ -1,0 +1,54 @@
+# Bot quotidien : télécharge les flux, calcule les notes et publie le site (GitHub Pages).
+# Gratuit sur un dépôt public. Réglage une fois pour toutes :
+#   Settings > Pages > Source : « GitHub Actions »
+#   Settings > Secrets and variables > Actions : un secret par flux (FLUX_FNAC, FLUX_DARTY, …)
+name: Bot de collecte
+
+on:
+  schedule:
+    - cron: '0 5 * * *'   # chaque jour vers 6 h (heure de Paris en hiver)
+  workflow_dispatch:       # bouton « Run workflow » pour le lancer à la main
+  push:
+    branches: [main]       # après chaque modification des fichiers
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  collecter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests (on ne publie rien si un test échoue)
+        run: |
+          node test-adaptateur.js
+          node bot/test-bot.js
+      - name: Collecte et calcul des notes
+        run: node bot/collecter.js _site
+        env:
+          FLUX_FNAC: ${{ secrets.FLUX_FNAC }}
+          FLUX_DARTY: ${{ secrets.FLUX_DARTY }}
+          FLUX_BOULANGER: ${{ secrets.FLUX_BOULANGER }}
+          FLUX_LDLC: ${{ secrets.FLUX_LDLC }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publier:
+    needs: collecter
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
+    steps:
+      - id: publication
+        uses: actions/deploy-pages@v4

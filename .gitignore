@@ -1,0 +1,9 @@
+# Site généré par le bot (publié directement, jamais enregistré dans le dépôt)
+_site/
+# Fichiers de flux téléchargés à la main pour essai : ils peuvent contenir des liens avec votre clé
+*.csv
+*.csv.gz
+.DS_Store
+
+# Aperçu local du site (généré par site/generer.sh)
+score-ecrans-site/

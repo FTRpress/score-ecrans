@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Score écrans (démo)",
+  "version": "0.2.0",
+  "description": "Démonstration : les écrans PC les mieux notés, avec des données inventées.",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "Voir les meilleurs écrans",
+    "default_popup": "popup.html"
+  }
+}

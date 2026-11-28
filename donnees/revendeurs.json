@@ -1,0 +1,4 @@
+{
+  "_aide": "Informations sur chaque boutique : { source, note, vendeurDirect, retourJours }. 'source' dit d'où vient l'information (ex. conditions générales de vente pour le délai de retour). Le nom doit être exactement celui de donnees/sources.json.",
+  "revendeurs": {}
+}

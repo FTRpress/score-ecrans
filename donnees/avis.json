@@ -1,0 +1,4 @@
+{
+  "_aide": "Avis par code-barres (EAN) : { source, note, nombre, repartition, textes }. 'source' est obligatoire et doit être une source qui AUTORISE la réutilisation (contrat, licence). Sans avis, les écrans ne sont pas classés.",
+  "avis": {}
+}
