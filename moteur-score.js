@@ -1,18 +1,22 @@
 'use strict';
 /**
- * Moteur de score produit — prototype (écrans PC)
+ * Moteur de score produit — tous les produits, avec une note plus détaillée pour les écrans PC
  *
- * Calcule 5 notes sur 10 et une note globale :
- *   - prix       : prix total (produit + livraison) comparé aux produits similaires
+ * Critères notés sur 10, puis une note globale :
+ *   - prix       : écrans → prix comparé aux écrans aux caractéristiques proches ;
+ *                  autres produits → meilleur prix comparé aux autres boutiques qui vendent le même produit
  *   - avis       : note moyenne corrigée selon le nombre d'avis + part d'avis 1 étoile
- *   - qualite    : matériaux, dalle, réglages, garantie, performances, ressenti des acheteurs,
- *                  puis comparaison avec la qualité attendue à ce prix
+ *   - qualite    : écrans seulement : matériaux, dalle, réglages, garantie, performances, ressenti
+ *                  des acheteurs, puis comparaison avec la qualité attendue à ce prix
  *   - livraison  : frais de livraison, délai, avis qui parlent de la livraison
  *   - fiabilite  : pannes signalées dans les avis (expérience des anciens acheteurs)
  *                  + fiabilité du site revendeur
  *
+ * Chaque produit a une catégorie (`categorie`, « ecran » par défaut). Les autres catégories
+ * sont notées sur 4 critères : la qualité technique demande une fiche propre à chaque catégorie.
+ *
  * Données manquantes : le critère vaut null (« non disponible ») ou est marqué
- * `partiel`. La note globale n'est donnée que si les 5 critères sont complets.
+ * `partiel`. La note globale n'est donnée que si tous les critères de la catégorie sont complets.
  *
  * Aucune dépendance : fonctionne dans Node.js et dans une extension Chrome.
  * L'analyse des textes d'avis se fait ici par mots-clés ; elle pourra être
@@ -27,6 +31,26 @@ const POIDS_PAR_USAGE = {
   bureautique: { prix: 0.30, avis: 0.20, qualite: 0.15, livraison: 0.15, fiabilite: 0.20 },
 };
 
+// Tous les produits autres que les écrans : pas d'usage, pas de critère qualité
+const POIDS_GENERIQUE = { prix: 0.30, avis: 0.35, livraison: 0.15, fiabilite: 0.20 };
+
+// Catégories connues (nom affiché). Une catégorie absente de cette liste reste acceptée, affichée telle quelle.
+const CATEGORIES = {
+  ecran: 'Écrans PC',
+  tv: 'Télévisions',
+  informatique: 'Informatique',
+  telephonie: 'Téléphonie',
+  audio: 'Audio',
+  'jeu-video': 'Jeux vidéo',
+  console: 'Consoles',
+  electromenager: 'Électroménager',
+  maison: 'Maison',
+};
+const CATEGORIE_DEFAUT = 'ecran'; // les premières fiches (écrans) n'indiquaient pas de catégorie
+const categorieDe = (produit) => (typeof produit?.categorie === 'string' && produit.categorie.trim()) || CATEGORIE_DEFAUT;
+const nomCategorie = (id) => CATEGORIES[id] ?? id;
+const avecQualite = (categorie) => categorie === 'ecran';
+
 // Poids des éléments de la note qualité selon l'usage
 const POIDS_QUALITE = {
   polyvalent:  { materiaux: 0.25, dalle: 0.20, ergonomie: 0.15, garantie: 0.10, performances: 0.15, ressenti: 0.15 },
@@ -39,7 +63,8 @@ const LEXIQUE = {
   livraison: ['livraison', 'livre', 'livree', 'colis', 'carton', 'emballage', 'emballe', 'transporteur', 'recu', 'delai'],
   livraisonPositif: ['rapide', 'rapidement', 'en avance', 'bien emballe', 'soigne', 'soignee', 'dans les temps', 'rien a dire', 'intact'],
   livraisonNegatif: ['retard', 'abime', 'casse', 'endommage', 'perdu', 'jamais recu', 'mal emballe', 'lente', 'injoignable'],
-  panne: ['panne', 'pixel mort', 'pixels morts', "ne s'allume plus", 'ecran noir', 'clignote', 'scintille', 'defectueux', 'hs', 'grille', "plus d'image", 'renvoye'],
+  panne: ['panne', 'pixel mort', 'pixels morts', "ne s'allume plus", 'ecran noir', 'clignote', 'scintille', 'defectueux', 'hs', 'grille', "plus d'image", 'renvoye',
+    'ne fonctionne plus', 'ne marche plus', 'tombe en panne', 'casse au bout', 'rendu l\'ame', 'batterie morte'],
   longTermePositif: ['toujours parfait', 'toujours parfaitement', 'aucun souci', 'aucun probleme', 'fonctionne toujours'],
   qualitePositif: ['solide', 'robuste', 'stable', 'finition', 'haut de gamme', 'qualite est la'],
   qualiteNegatif: ['bancal', 'fragile', 'cheap', 'bouge', 'bas de gamme', 'ternes'],
@@ -58,6 +83,9 @@ const NOTE_MIN_REVENDEUR = 3.5; // en dessous, l'offre n'est retenue que s'il n'
 const borner = (x, min = 0, max = 10) => Math.min(max, Math.max(min, x));
 const arrondir = (x) => Math.round(x * 10) / 10;
 const somme = (t) => t.reduce((a, b) => a + b, 0);
+const centimes = (x) => Math.round(x * 100) / 100; // 64,99 + 4,99 = 69,98 et non 69,97999…
+// Montant à la française pour les explications : 69,98 et 249
+const montant = (x) => centimes(x).toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(centimes(x)) ? 0 : 2, maximumFractionDigits: 2 });
 
 function mediane(valeurs) {
   const t = [...valeurs].sort((a, b) => a - b);
@@ -150,7 +178,7 @@ const indisponible = (raison, details = []) => ({ note: null, confiance: null, d
 function meilleureOffre(produit, revendeurs) {
   const offres = (produit.offres || [])
     .filter((o) => estPositif(o.prix) && estPositifOuNul(o.livraison?.prix))
-    .map((o) => ({ ...o, prixTotal: o.prix + o.livraison.prix }));
+    .map((o) => ({ ...o, prixTotal: centimes(o.prix + o.livraison.prix) }));
   if (!offres.length) return null;
   const fiables = offres.filter((o) => (revendeurs[o.boutique]?.note ?? 0) >= NOTE_MIN_REVENDEUR);
   const candidates = fiables.length ? fiables : offres;
@@ -169,7 +197,7 @@ function pointsTechniques(s) {
 function scorePrix(produit, catalogue, revendeurs) {
   const offre = meilleureOffre(produit, revendeurs);
   if (!offre) return indisponible('aucune offre avec un prix et des frais de livraison connus');
-  const meilleure = `Meilleure offre : ${offre.prixTotal} € livraison comprise chez ${offre.boutique}.`;
+  const meilleure = `Meilleure offre : ${montant(offre.prixTotal)} € livraison comprise chez ${offre.boutique}.`;
   if (!specsPrixValides(produit.specs)) return indisponible('caractéristiques insuffisantes pour comparer le prix', [meilleure]);
 
   const prixParPoint = (p) => meilleureOffre(p, revendeurs).prixTotal / pointsTechniques(p.specs);
@@ -182,8 +210,8 @@ function scorePrix(produit, catalogue, revendeurs) {
   const autres = produit.offres
     .filter((o) => o.boutique !== offre.boutique && estPositif(o.prix))
     .map((o) => (estPositifOuNul(o.livraison?.prix)
-      ? `${o.prix + o.livraison.prix} € chez ${o.boutique}`
-      : `${o.prix} € chez ${o.boutique} (frais de livraison inconnus)`));
+      ? `${montant(o.prix + o.livraison.prix)} € chez ${o.boutique}`
+      : `${montant(o.prix)} € chez ${o.boutique} (frais de livraison inconnus)`));
   const pct = Math.round((ecart - 1) * 100);
   return {
     note: arrondir(note),
@@ -198,12 +226,43 @@ function scorePrix(produit, catalogue, revendeurs) {
   };
 }
 
+// Autres produits : on ne peut pas comparer un aspirateur à un casque. Le meilleur prix est donc
+// comparé au prix médian des AUTRES boutiques qui vendent ce produit (il en faut au moins une).
+// Même prix partout : 6/10. Chaque % d'économie ajoute 0,3 point.
+function scorePrixGenerique(produit, revendeurs) {
+  const offre = meilleureOffre(produit, revendeurs);
+  if (!offre) return indisponible('aucune offre avec un prix et des frais de livraison connus');
+  const meilleure = `Meilleure offre : ${montant(offre.prixTotal)} € livraison comprise chez ${offre.boutique}.`;
+  const autres = (produit.offres || [])
+    .filter((o) => o.boutique !== offre.boutique && estPositif(o.prix) && estPositifOuNul(o.livraison?.prix))
+    .map((o) => centimes(o.prix + o.livraison.prix));
+  if (!autres.length) return indisponible('une seule boutique suivie vend ce produit : impossible de comparer le prix', [meilleure]);
+
+  const reference = mediane(autres);
+  const ecart = offre.prixTotal / reference;
+  const pct = Math.round((1 - ecart) * 100);
+  const nb = autres.length;
+  return {
+    note: arrondir(borner(6 + (1 - ecart) * 30)),
+    confiance: niveauConfiance(nb, [2, 4]),
+    details: [
+      meilleure,
+      pct > 0
+        ? `${pct} % moins cher que ${nb > 1 ? `le prix médian des ${nb} autres boutiques suivies` : 'l\'autre boutique suivie'}.`
+        : pct < 0
+          ? `${-pct} % plus cher que ${nb > 1 ? `le prix médian des ${nb} autres boutiques suivies` : 'l\'autre boutique suivie'} (vendeurs moins fiables écartés).`
+          : `Même prix que ${nb > 1 ? `les ${nb} autres boutiques suivies` : 'l\'autre boutique suivie'}.`,
+    ],
+  };
+}
+
 // ---------- 2. Avis ----------
 
 function scoreAvis(produit, catalogue) {
   if (!chiffresAvisValides(produit.avis)) return indisponible('note, nombre ou répartition des avis manquants');
   const { note, nombre, repartition } = produit.avis;
-  const avecAvis = catalogue.filter((p) => chiffresAvisValides(p.avis));
+  // Moyenne de la même catégorie : un 4,2/5 n'a pas le même sens pour un jeu et pour un aspirateur
+  const avecAvis = catalogue.filter((p) => chiffresAvisValides(p.avis) && categorieDe(p) === categorieDe(produit));
   const reference = avecAvis.length ? avecAvis : [produit];
   const moyenneCategorie = somme(reference.map((p) => p.avis.note * p.avis.nombre)) / somme(reference.map((p) => p.avis.nombre));
   const C = 30; // poids de la moyenne de la catégorie : évite qu'un 5/5 sur 3 avis batte un 4,6/5 sur 1 000 avis
@@ -366,16 +425,26 @@ function scoreFiabilite(produit, revendeurs) {
 
 // ---------- Note globale ----------
 
+// `usage` ne compte que pour les écrans ; les autres produits ont une seule façon d'être notés.
 function evaluer(produit, catalogue, revendeurs, usage = 'polyvalent') {
   if (!POIDS_PAR_USAGE[usage]) throw new Error(`Usage inconnu : ${usage}`);
-  const criteres = {
-    prix: scorePrix(produit, catalogue, revendeurs),
-    avis: scoreAvis(produit, catalogue),
-    qualite: scoreQualite(produit, catalogue, revendeurs, usage),
-    livraison: scoreLivraison(produit, revendeurs),
-    fiabilite: scoreFiabilite(produit, revendeurs),
-  };
-  const poids = POIDS_PAR_USAGE[usage];
+  const categorie = categorieDe(produit);
+  const ecran = avecQualite(categorie);
+  const criteres = ecran
+    ? {
+      prix: scorePrix(produit, catalogue, revendeurs),
+      avis: scoreAvis(produit, catalogue),
+      qualite: scoreQualite(produit, catalogue, revendeurs, usage),
+      livraison: scoreLivraison(produit, revendeurs),
+      fiabilite: scoreFiabilite(produit, revendeurs),
+    }
+    : {
+      prix: scorePrixGenerique(produit, revendeurs),
+      avis: scoreAvis(produit, catalogue),
+      livraison: scoreLivraison(produit, revendeurs),
+      fiabilite: scoreFiabilite(produit, revendeurs),
+    };
+  const poids = ecran ? POIDS_PAR_USAGE[usage] : POIDS_GENERIQUE;
   const cles = Object.keys(poids);
   const disponibles = cles.filter((k) => criteres[k].note !== null);
   const criteresManquants = cles.filter((k) => criteres[k].note === null);
@@ -391,7 +460,8 @@ function evaluer(produit, catalogue, revendeurs, usage = 'polyvalent') {
   return {
     id: produit.id,
     nom: produit.nom,
-    usage,
+    categorie,
+    usage: ecran ? usage : null,
     complete,
     noteGlobale: complete ? arrondir(points) : null, // réservée aux notes complètes
     // Moyenne des critères disponibles (au moins 2). Deux notes partielles ne sont pas comparables.
@@ -407,15 +477,24 @@ function evaluer(produit, catalogue, revendeurs, usage = 'polyvalent') {
 }
 
 // Les notes complètes sont classées en premier. Les autres suivent, sans classement entre elles.
-function classer(catalogue, revendeurs, usage = 'polyvalent') {
-  const resultats = catalogue.map((p) => evaluer(p, catalogue, revendeurs, usage));
+// Chaque produit est comparé à sa catégorie. Avec `categorie`, seuls les produits de cette catégorie sont renvoyés.
+function classer(catalogue, revendeurs, usage = 'polyvalent', categorie = null) {
+  const choisis = categorie ? catalogue.filter((p) => categorieDe(p) === categorie) : catalogue;
+  const resultats = choisis.map((p) => evaluer(p, catalogue, revendeurs, usage));
   return [
     ...resultats.filter((r) => r.complete).sort((a, b) => b.noteGlobale - a.noteGlobale),
     ...resultats.filter((r) => !r.complete),
   ];
 }
 
+// Catégories présentes dans un catalogue, écrans d'abord, puis par ordre alphabétique du nom affiché
+function categoriesDu(catalogue) {
+  const ids = [...new Set(catalogue.map(categorieDe))];
+  return ids.sort((a, b) => (a === 'ecran' ? -1 : b === 'ecran' ? 1 : nomCategorie(a).localeCompare(nomCategorie(b), 'fr')));
+}
+
 // Node.js : require(). Extension Chrome (script classique) : globalThis.MoteurScore.
-const API = { evaluer, classer, meilleureOffre, POIDS_PAR_USAGE, LEXIQUE };
+const API = { evaluer, classer, meilleureOffre, categorieDe, nomCategorie, categoriesDu, avecQualite,
+  CATEGORIES, POIDS_PAR_USAGE, POIDS_GENERIQUE, LEXIQUE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else globalThis.MoteurScore = API;

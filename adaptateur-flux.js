@@ -188,7 +188,7 @@ function lireOffre(ligne, source, colonnes) {
 /**
  * @param {object}   entree
  * @param {object[]} entree.sources     { boutique, csv, collecteLe, vendeur, separateur?, colonnes?, etatSiVide? }
- * @param {object}   entree.fiches      { codeBarres: { nom, specs } } : seuls ces produits (les écrans) sont lus
+ * @param {object}   entree.fiches      { codeBarres: { nom, categorie?, specs? } } : seuls ces produits sont lus (specs : écrans)
  * @param {object}   entree.avis        { codeBarres: { source, note, nombre, repartition, textes } }
  * @param {object}   entree.revendeurs  { nomBoutique: { source, note, vendeurDirect, retourJours } }
  * @param {Date}     [entree.maintenant]
@@ -243,7 +243,7 @@ function transformer({ sources, fiches = {}, avis = {}, revendeurs = {}, mainten
       const ligne = Object.fromEntries(entetes.map((e, j) => [e, champs[j]]));
       const ean = lireEan(ligne[colonnes.ean]);
       if (!ean) { rejets.push({ niveau: 'offre', ref, raisons: ['code-barres absent ou invalide'] }); return; }
-      if (!indexFiches.has(ean)) return; // pas un écran suivi : ignoré sans bruit
+      if (!indexFiches.has(ean)) return; // pas un produit suivi : ignoré sans bruit
 
       const { offre, direct, raisons, manques } = lireOffre(ligne, source, colonnes);
       if (raisons.length) { rejets.push({ niveau: 'offre', ref, ean, raisons }); return; }
@@ -268,7 +268,9 @@ function transformer({ sources, fiches = {}, avis = {}, revendeurs = {}, mainten
       continue;
     }
     const avertir = (niveau, ref, raisons) => { if (raisons.length) avertissements.push({ niveau, ref, ean, raisons }); };
-    avertir('fiche', fiche.nom, problemesFiche(fiche));
+    const categorie = typeof fiche.categorie === 'string' && fiche.categorie.trim() ? fiche.categorie.trim() : null;
+    // Seuls les écrans ont une fiche technique utilisée par la note ; les autres produits n'ont besoin que d'un nom.
+    if (!categorie || categorie === 'ecran') avertir('fiche', fiche.nom, problemesFiche(fiche));
 
     for (const { offre, direct, manques } of liste) {
       avertir('offre', offre.boutique, manques);
@@ -283,6 +285,7 @@ function transformer({ sources, fiches = {}, avis = {}, revendeurs = {}, mainten
     avertir('avis', fiche.nom, problemes);
 
     const produit = { id: ean, nom: fiche.nom, specs: fiche.specs || {}, offres: liste.map((x) => x.offre) };
+    if (categorie) produit.categorie = categorie;
     if (avisUtiles) produit.avis = avisUtiles;
     catalogue.push(produit);
   }

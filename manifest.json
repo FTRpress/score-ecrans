@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "Score écrans (démo)",
-  "version": "0.3.0",
-  "description": "Démonstration : les écrans PC les mieux notés, avec des données inventées.",
-  "permissions": ["activeTab", "scripting"],
+  "name": "Compara (démo)",
+  "version": "0.5.0",
+  "description": "Démonstration : la note sur 10 des produits, directement sur les pages produit, et les meilleures offres.",
+  "permissions": ["activeTab", "scripting", "storage"],
   "icons": {
     "16": "icones/icone-16.png",
     "32": "icones/icone-32.png",
@@ -17,5 +17,24 @@
       "16": "icones/icone-16.png",
       "32": "icones/icone-32.png"
     }
-  }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.fnac.com/*",
+        "https://www.darty.com/*",
+        "https://www.cdiscount.com/*",
+        "https://www.grosbill.com/*",
+        "https://www.samsung.com/fr/*",
+        "https://www.e.leclerc/*",
+        "https://www.dyson.fr/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": ["reconnaissance.js", "bulle.js"],
+      "run_at": "document_idle"
+    }
+  ]
 }

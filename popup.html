@@ -2,45 +2,37 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>Score écrans</title>
+  <title>Compara</title>
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
   <header class="entete">
-    <a class="marque" href="https://ftrpress.github.io/score-ecrans/" target="_blank" rel="noopener">
-      <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="8" class="logo-fond"/>
-        <rect x="5.5" y="7.5" width="21" height="14" rx="2.5" class="logo-trait"/>
-        <path d="M12 25.5h8M16 21.5v4M11 18v-2M14.3 18v-3.5M17.7 18v-5M21 18v-6.5" class="logo-trait"/>
-      </svg>
-      <span class="marque-texte"><strong>Score écrans</strong><small>Le meilleur choix, noté sur 10</small></span>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="8" class="logo-fond"/>
+      <path d="M21.2 11.2A7 7 0 1 0 21.2 20.8" class="logo-trait"/>
+    </svg>
+    <strong class="nom-site">Compara</strong>
+    <span class="badge-demo" id="badge-demo" title="Produits, prix et avis inventés pour la démonstration">Démo</span>
+    <a class="lien-site" href="https://ftrpress.github.io/score-ecrans/" target="_blank" rel="noopener" title="Ouvrir le site" aria-label="Ouvrir le site Compara">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M11 3h6v6M17 3l-8 8M14 12v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4"/></svg>
     </a>
   </header>
 
-  <p class="alerte" id="alerte">Démonstration : écrans, prix et avis inventés. Les boutons ouvrent une page d'exemple, sans lien affilié.</p>
+  <nav class="categories" id="categories" aria-label="Catégories" hidden></nav>
 
-  <fieldset class="usages">
-    <legend>Votre usage</legend>
-    <div class="segments">
-      <input type="radio" name="usage" id="u-polyvalent" value="polyvalent" checked><label for="u-polyvalent">Polyvalent</label>
-      <input type="radio" name="usage" id="u-jeu" value="jeu"><label for="u-jeu">Jeu</label>
-      <input type="radio" name="usage" id="u-bureautique" value="bureautique"><label for="u-bureautique">Bureautique</label>
-    </div>
-  </fieldset>
+  <div class="segments" role="radiogroup" aria-label="Votre usage (écrans)">
+    <input type="radio" name="usage" id="u-polyvalent" value="polyvalent" checked><label for="u-polyvalent">Polyvalent</label>
+    <input type="radio" name="usage" id="u-jeu" value="jeu"><label for="u-jeu">Jeu</label>
+    <input type="radio" name="usage" id="u-bureautique" value="bureautique"><label for="u-bureautique">Bureautique</label>
+  </div>
 
-  <button id="reconnaitre" class="secondaire" type="button">
-    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6V4.5A1.5 1.5 0 0 1 4.5 3H6M14 3h1.5A1.5 1.5 0 0 1 17 4.5V6M17 14v1.5a1.5 1.5 0 0 1-1.5 1.5H14M6 17H4.5A1.5 1.5 0 0 1 3 15.5V14M7 7v6M10 7v6M13 7v6"/></svg>
-    Comparer avec l'écran de cette page
-  </button>
-  <p class="aide">L'extension lit seulement le code-barres déclaré par la page, au clic. Elle n'envoie et n'enregistre rien.</p>
-  <p id="etat" role="status"></p>
-
-  <h2 id="titre-liste">Les mieux notés</h2>
-  <ol id="liste" aria-live="polite"><li class="chargement">Chargement des prix…</li></ol>
+  <main id="vue" aria-live="polite">
+    <p class="attente">Recherche des meilleurs prix…</p>
+  </main>
 
   <footer class="pied">
-    <p>Classement selon la note sur 10. Seuls les écrans dont les 5 critères sont complets sont classés.</p>
-    <p><a href="https://ftrpress.github.io/score-ecrans/methode.html" target="_blank" rel="noopener">Méthode</a> · <a href="https://ftrpress.github.io/score-ecrans/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a></p>
+    <span id="pied-texte">Prix livraison comprise</span>
+    <a href="https://ftrpress.github.io/score-ecrans/methode.html" target="_blank" rel="noopener">Comment on note</a>
   </footer>
 
   <!-- L'ordre compte : le moteur et les données avant popup.js -->

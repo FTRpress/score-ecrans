@@ -113,6 +113,74 @@ const catalogue = [
       'Très cher mais exceptionnel.',
     ] },
   },
+
+  // ----- Autres catégories : notés sur 4 critères (prix, avis, livraison, fiabilité), sans fiche technique -----
+  {
+    id: 'G', ean: '2000000001012', categorie: 'electromenager', nom: 'Aspirateur balai G — sans fil, 60 min',
+    offres: [
+      { boutique: 'Boutique A', prix: 299, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 279, livraison: { prix: 0, delaiJours: 3 } },
+      { boutique: 'Boutique C', prix: 319, livraison: { prix: 0, delaiJours: 2 } },
+    ],
+    avis: { note: 4.5, nombre: 2100, repartition: { 5: 1450, 4: 420, 3: 110, 2: 50, 1: 70 }, textes: [
+      'Très puissant, la batterie tient vraiment une heure.',
+      'Livré rapidement, bien emballé.',
+      'Après un an aucun souci, je recommande.',
+      'Un peu lourd pour les escaliers.',
+      'La batterie ne fonctionne plus au bout de 14 mois.',
+    ] },
+  },
+  {
+    id: 'H', ean: '2000000001029', categorie: 'electromenager', nom: 'Aspirateur balai H — sans fil, 40 min',
+    offres: [
+      { boutique: 'Boutique A', prix: 149, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique C', prix: 149, livraison: { prix: 5.99, delaiJours: 4 } },
+    ],
+    avis: { note: 4.0, nombre: 640, repartition: { 5: 330, 4: 160, 3: 70, 2: 30, 1: 50 }, textes: [
+      'Bon rapport qualité prix.',
+      'Colis arrivé en retard de trois jours.',
+      'Tombe en panne après six mois, renvoyé au SAV.',
+      'Léger et pratique.',
+    ] },
+  },
+  {
+    id: 'I', ean: '2000000001036', categorie: 'jeu-video', nom: 'Jeu vidéo fictif — édition standard (PS5)',
+    offres: [
+      { boutique: 'Boutique A', prix: 69.99, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 64.99, livraison: { prix: 4.99, delaiJours: 3 } },
+      { boutique: 'Boutique C', prix: 71.99, livraison: { prix: 0, delaiJours: 1 } },
+    ],
+    avis: { note: 4.6, nombre: 320, repartition: { 5: 250, 4: 45, 3: 12, 2: 5, 1: 8 }, textes: [
+      'Excellent jeu, des dizaines d\'heures de plaisir.',
+      'Reçu le jour de la sortie, parfait.',
+      'Histoire un peu courte mais très beau.',
+    ] },
+  },
+  {
+    id: 'J', ean: '2000000001043', categorie: 'audio', nom: 'Casque audio J — Bluetooth, réduction de bruit',
+    offres: [
+      { boutique: 'Boutique A', prix: 249, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 199, livraison: { prix: 0, delaiJours: 3 } },
+      { boutique: 'Vendeur marketplace Z', prix: 179, livraison: { prix: 0, delaiJours: 9 } },
+    ],
+    avis: { note: 4.4, nombre: 1500, repartition: { 5: 950, 4: 340, 3: 110, 2: 40, 1: 60 }, textes: [
+      'Réduction de bruit bluffante dans le train.',
+      'Confortable même après plusieurs heures.',
+      'Livraison rapide.',
+      'Toujours parfait après deux ans.',
+    ] },
+  },
+  {
+    // Vendu par une seule boutique suivie : le prix ne peut pas être comparé, donc pas de note
+    id: 'K', ean: '2000000001050', categorie: 'audio', nom: 'Casque audio K — filaire',
+    offres: [
+      { boutique: 'Boutique A', prix: 59, livraison: { prix: 0, delaiJours: 2 } },
+    ],
+    avis: { note: 4.1, nombre: 210, repartition: { 5: 120, 4: 50, 3: 20, 2: 8, 1: 12 }, textes: [
+      'Bon son pour le prix.',
+      'Le câble est un peu court.',
+    ] },
+  },
 ];
 
 // Produit de la semaine (site) : n'importe quel produit, seulement comparé sur le prix.

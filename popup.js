@@ -1,37 +1,42 @@
 'use strict';
-// Fenêtre de l'extension. La page ouverte n'est lue qu'au clic sur « Reconnaître » (permission activeTab).
+// Fenêtre de l'extension.
+// À l'ouverture, elle regarde si la page en cours déclare le code-barres d'un produit du catalogue
+// (permission activeTab : Chrome n'autorise cette lecture que parce que l'utilisateur a cliqué sur l'icône).
+// Produit reconnu : ses prix dans toutes les boutiques. Sinon : les mieux notés, par catégorie.
 (() => {
   const NOMBRE_AFFICHE = 3;
-  // Adresse du fichier publié chaque jour par le bot, ex. 'https://PSEUDO.github.io/score-ecrans/donnees.json'.
-  // Vide, ou site injoignable : l'extension utilise les données d'exemple intégrées.
+  const NOMBRE_MIEUX_NOTES = 2;
+  // Fichier publié chaque jour par le bot. Vide, ou site injoignable : données d'exemple intégrées.
   const URL_DONNEES = 'https://ftrpress.github.io/score-ecrans/donnees.json';
   // Les données d'exemple n'ont pas de lien : on ouvre une page d'exemple (jamais avec de vraies données).
   const LIEN_DEMO = 'https://example.com/';
-  let donnees = { catalogue, revendeurs, demo: true };
   const NOMS = { prix: 'Prix', avis: 'Avis', qualite: 'Qualité', livraison: 'Livraison', fiabilite: 'Fiabilité' };
-
-  const choix = document.querySelector('.usages');
-  const usage = () => choix.querySelector('input:checked').value;
-  const liste = document.getElementById('liste');
-  const boutonReconnaitre = document.getElementById('reconnaitre');
-  const etat = document.getElementById('etat');
-  const titreListe = document.getElementById('titre-liste');
-  let reconnu = null; // écran reconnu sur la page, ou null
-
+  // Messages discrets quand la page parle d'un produit qu'on ne peut pas comparer
   const MESSAGES = {
-    'sans-code': 'Écran non reconnu : la page ne déclare pas de code-barres lisible.',
-    ambigu: 'Écran non reconnu : la page déclare plusieurs produits ou variantes.',
-    inconnu: 'Cet article n\'est pas dans notre catalogue d\'écrans.',
+    ambigu: 'Cette page présente plusieurs produits : ouvrez celui qui vous intéresse.',
+    inconnu: 'Cet article n\'est pas encore dans notre comparateur.',
   };
 
-  // Nombres à la française : 6,4 et 1 299,90 (virgule, espace pour les milliers).
-  const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
-  const prix = (n) => n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  let donnees = { catalogue, revendeurs, demo: true };
+  let page = { etat: 'sans-code' }; // résultat de la lecture de la page en cours
 
-  // textContent (et jamais innerHTML) : un nom venant d'un flux ne peut pas injecter de code.
+  const vue = document.getElementById('vue');
+  const choix = document.querySelector('.segments'); // usage : seulement pour les écrans
+  const usage = () => choix.querySelector('input:checked').value;
+  const zoneCategories = document.getElementById('categories');
+  let categorieChoisie = null; // catégorie affichée quand la page n'est pas un produit reconnu
+
+  // ---------- Petits outils ----------
+
+  // Nombres à la française : 6,4 et 1 299,90
+  const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
+  const euros = (n) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
+  const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
+
+  // textContent (jamais innerHTML) : un nom venant d'un flux ne peut pas injecter de code.
   function element(balise, texte, classe) {
     const e = document.createElement(balise);
-    if (texte !== undefined) e.textContent = texte;
+    if (texte !== undefined && texte !== null) e.textContent = texte;
     if (classe) e.className = classe;
     return e;
   }
@@ -42,30 +47,94 @@
     else window.open(lien, '_blank', 'noopener');
   }
 
-  // Couleur de la note, comme sur le site : vert (bon), orange (moyen), rouge (faible)
-  const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
+  const lienValide = (o) => {
+    const lien = o?.lien ?? (donnees.demo ? LIEN_DEMO : null);
+    return /^https:\/\//.test(lien ?? '') ? lien : null;
+  };
 
   function pastille(note) {
+    if (note === null || note === undefined) return element('span', '–', 'pastille vide');
     const p = element('span', nombre(note), `pastille ${niveau(note)}`);
     p.append(element('small', '/10'));
     return p;
   }
 
-  // « Modèle B — 27" QHD IPS 165 Hz » : nom en gras, caractéristiques en dessous
-  function blocNom(nomComplet) {
-    const [nom, ...reste] = nomComplet.split(' — ');
-    const bloc = element('span', undefined, 'nom');
+  // « Modèle B — 27" QHD IPS 165 Hz » → nom en gras, caractéristiques en dessous
+  function blocNom(nomComplet, classe = 'nom') {
+    const [nom, ...reste] = String(nomComplet).split(' — ');
+    const bloc = element('span', undefined, classe);
     bloc.append(element('strong', nom));
     if (reste.length) bloc.append(element('small', reste.join(' — ')));
     return bloc;
   }
 
-  function lignePrix(offre) {
-    const p = element('p', undefined, 'prix');
-    const j = offre.livraison?.delaiJours;
-    const delai = Number.isFinite(j) ? ` · livré en ${j} j` : '';
-    p.append(element('strong', `${prix(offre.prixTotal)} €`), element('span', `livraison comprise · ${offre.boutique}${delai}`));
-    return p;
+  const delai = (o) => (Number.isFinite(o.livraison?.delaiJours) ? `livré en ${o.livraison.delaiJours} j` : 'délai non communiqué');
+
+  // ---------- Produit reconnu sur la page ----------
+
+  function vueProduit(resultat, resultats) {
+    const fragment = document.createDocumentFragment();
+
+    const fiche = element('section', undefined, 'produit');
+    fiche.append(element('p', 'Sur cette page', 'etiquette'));
+    const haut = element('div', undefined, 'produit-haut');
+    haut.append(blocNom(resultat.nom), pastille(resultat.complete ? resultat.noteGlobale : null));
+    fiche.append(haut);
+    if (resultat.complete) fiche.append(detailNote(resultat));
+    else fiche.append(element('p', 'Pas assez de données pour le noter.', 'discret'));
+    fragment.append(fiche);
+
+    // Toutes les offres, de la moins chère à la plus chère (frais de livraison inconnus à la fin)
+    const produit = donnees.catalogue.find((p) => p.id === resultat.id);
+    const offres = (produit?.offres || [])
+      .filter((o) => Number.isFinite(o.prix) && o.prix > 0)
+      .map((o) => ({ ...o, total: Number.isFinite(o.livraison?.prix) ? o.prix + o.livraison.prix : null }))
+      .sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity));
+
+    fragment.append(element('h2', 'Où l\'acheter'));
+    if (!offres.length) {
+      fragment.append(element('p', 'Aucune offre suivie pour le moment.', 'discret'));
+    } else {
+      // En vert : l'offre retenue par la note (la moins chère chez un vendeur fiable), pas forcément la première
+      const choisie = resultat.meilleureOffre;
+      const liste = element('ul', undefined, 'offres');
+      offres.forEach((o) => liste.append(ligneOffre(o, choisie && o.boutique === choisie.boutique && o.total === choisie.prixTotal)));
+      fragment.append(liste);
+    }
+
+    // Les produits de la même catégorie mieux notés que celui-ci (s'il a une note)
+    if (resultat.complete) {
+      const mieux = resultats.filter((r) => r.complete && r.noteGlobale > resultat.noteGlobale).slice(0, NOMBRE_MIEUX_NOTES);
+      if (mieux.length) {
+        fragment.append(element('h2', 'Mieux notés'));
+        fragment.append(listeEcrans(mieux));
+      }
+    }
+    return fragment;
+  }
+
+  function ligneOffre(o, meilleur) {
+    const li = element('li');
+    const lien = lienValide(o);
+    const ligne = element(lien ? 'button' : 'div', undefined, `ligne${meilleur ? ' meilleur' : ''}`);
+    if (lien) { ligne.type = 'button'; ligne.addEventListener('click', () => ouvrir(lien)); }
+
+    const gauche = element('span', undefined, 'boutique');
+    gauche.append(element('strong', o.boutique), element('small', [meilleur ? 'Meilleur choix' : null, avertissement(o), delai(o)].filter(Boolean).join(' · ')));
+    const droite = element('span', o.total === null ? `${euros(o.prix)} + livraison` : euros(o.total), 'montant');
+    ligne.append(gauche, droite);
+    if (lien) ligne.append(fleche());
+    li.append(ligne);
+    return li;
+  }
+
+  // Vendeur de marketplace ou peu noté : on le dit, sans le cacher
+  function avertissement(o) {
+    const r = donnees.revendeurs[o.boutique];
+    if (!r) return 'vendeur non évalué';
+    if (r.note < 3.5) return `vendeur noté ${nombre(r.note)}/5`;
+    if (r.vendeurDirect === false) return 'vendeur tiers';
+    return null;
   }
 
   function detailNote(r) {
@@ -78,75 +147,108 @@
       const rempli = element('span');
       rempli.style.width = `${c.note === null ? 0 : c.note * 10}%`;
       barre.append(rempli);
-      li.append(element('span', NOMS[cle]), barre,
-        element('span', c.note === null ? 'n. d.' : nombre(c.note), c.note === null ? 'valeur na' : 'valeur'));
+      li.append(element('span', NOMS[cle]), barre, element('span', c.note === null ? 'n. d.' : nombre(c.note), 'valeur'));
       ul.append(li);
     }
-    details.append(ul, element('p', `Confiance dans ces données : ${r.confiance}.`, 'confiance'));
+    details.append(ul, element('p', `Confiance dans ces données : ${r.confiance}.`, 'discret'));
     return details;
   }
 
-  function carte(r, rang) {
-    const li = element('li', undefined, 'carte');
-    const haut = element('div', undefined, 'carte-haut');
-    haut.append(element('span', String(rang), 'rang'), blocNom(r.nom), pastille(r.noteGlobale));
-    const offre = r.meilleureOffre;
-    li.append(haut, lignePrix(offre), detailNote(r));
+  // ---------- Liste des mieux notés ----------
 
-    const lien = offre.lien ?? (donnees.demo ? LIEN_DEMO : null);
-    const bouton = element('button', `Voir l'offre chez ${offre.boutique}`, 'principal');
-    bouton.type = 'button';
-    li.append(bouton);
-    if (/^https:\/\//.test(lien ?? '')) {
-      bouton.addEventListener('click', () => ouvrir(lien));
-      if (!donnees.demo) li.append(element('span', 'Lien affilié', 'mention'));
-    } else {
-      bouton.disabled = true;
-      bouton.textContent = 'Lien bientôt disponible';
-    }
-    return li;
+  function listeEcrans(liste) {
+    const ol = element('ol', undefined, 'ecrans');
+    liste.forEach((r) => {
+      const li = element('li');
+      const offre = r.meilleureOffre;
+      const lien = lienValide(offre);
+      const ligne = element(lien ? 'button' : 'div', undefined, 'ligne');
+      if (lien) {
+        ligne.type = 'button';
+        ligne.title = `Voir l'offre chez ${offre.boutique}`;
+        ligne.addEventListener('click', () => ouvrir(lien));
+      }
+      const texte = blocNom(r.nom, 'nom');
+      texte.append(element('span', `${euros(offre.prixTotal)} chez ${offre.boutique}`, 'prix'));
+      ligne.append(pastille(r.noteGlobale), texte);
+      if (lien) ligne.append(fleche());
+      li.append(ligne);
+      ol.append(li);
+    });
+    return ol;
   }
 
-  // Sans écran reconnu : les mieux notés. Sinon : seulement ceux qui ont une note supérieure.
+  function fleche() {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 20 20');
+    svg.setAttribute('class', 'fleche');
+    svg.setAttribute('aria-hidden', 'true');
+    const chemin = document.createElementNS(ns, 'path');
+    chemin.setAttribute('d', 'M8 5l5 5-5 5');
+    svg.append(chemin);
+    return svg;
+  }
+
+  // ---------- Affichage ----------
+
+  // Onglets de catégories (seulement s'il y en a plusieurs)
+  function dessinerCategories(ids) {
+    zoneCategories.replaceChildren(...ids.map((id) => {
+      const b = element('button', MoteurScore.nomCategorie(id), 'categorie');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(id === categorieChoisie));
+      b.addEventListener('click', () => {
+        categorieChoisie = id;
+        try { localStorage.setItem('categorie', id); } catch { /* sans importance */ }
+        afficher();
+      });
+      return b;
+    }));
+    zoneCategories.hidden = ids.length < 2;
+  }
+
   function afficher() {
     const resultats = MoteurScore.classer(donnees.catalogue, donnees.revendeurs, usage());
-    let classes = resultats.filter((r) => r.complete);
-    let titre = 'Les mieux notés';
-    let vide = 'Données insuffisantes pour établir un classement.';
+    const reconnu = page.etat === 'trouve' ? resultats.find((r) => r.id === page.produit.id) : null;
 
+    // Chaque produit n'est comparé qu'aux produits de sa catégorie
     if (reconnu) {
-      const actuel = resultats.find((r) => r.id === reconnu.id);
-      if (actuel.complete) {
-        etat.textContent = `Écran reconnu : ${actuel.nom}, noté ${nombre(actuel.noteGlobale)}/10.`;
-        classes = classes.filter((r) => r.noteGlobale > actuel.noteGlobale);
-        titre = 'Mieux notés que cet écran (tailles et prix différents possibles)';
-        vide = 'Aucun écran de notre catalogue n\'a une note supérieure.';
-      } else {
-        etat.textContent = `Écran reconnu : ${actuel.nom}. Données insuffisantes pour le noter, donc pour le comparer.`;
-      }
+      zoneCategories.hidden = true;
+      choix.hidden = !MoteurScore.avecQualite(reconnu.categorie);
+      vue.replaceChildren(vueProduit(reconnu, resultats.filter((r) => r.categorie === reconnu.categorie)));
+      return;
     }
+    const ids = MoteurScore.categoriesDu(donnees.catalogue);
+    if (!ids.includes(categorieChoisie)) categorieChoisie = ids[0] ?? null;
+    dessinerCategories(ids);
+    choix.hidden = !MoteurScore.avecQualite(categorieChoisie);
 
-    titreListe.textContent = titre;
-    liste.replaceChildren(...classes.slice(0, NOMBRE_AFFICHE).map((r, i) => carte(r, i + 1)));
-    if (!classes.length) liste.append(element('li', vide, 'vide'));
+    const contenu = [];
+    if (MESSAGES[page.etat]) contenu.push(element('p', MESSAGES[page.etat], 'info'));
+    contenu.push(element('h2', ids.length > 1 ? `${MoteurScore.nomCategorie(categorieChoisie)} les mieux notés` : 'Les mieux notés'));
+    const classes = resultats.filter((r) => r.complete && r.categorie === categorieChoisie).slice(0, NOMBRE_AFFICHE);
+    contenu.push(classes.length ? listeEcrans(classes) : element('p', 'Données insuffisantes pour établir un classement.', 'discret'));
+    vue.replaceChildren(...contenu);
   }
 
-  async function reconnaitrePage() {
-    boutonReconnaitre.disabled = true;
-    reconnu = null;
-    let message;
+  // ---------- Chargement ----------
+
+  // Lit les codes-barres déclarés par la page en cours. Page impossible à lire (chrome://, boutique Chrome…) : rien.
+  async function lirePage() {
+    if (!globalThis.chrome?.tabs) return;
+    let onglet;
     try {
-      const [onglet] = await chrome.tabs.query({ active: true, currentWindow: true });
+      [onglet] = await chrome.tabs.query({ active: true, currentWindow: true });
       const [reponse] = await chrome.scripting.executeScript({ target: { tabId: onglet.id }, func: lireCodesPage });
-      const resultat = reconnaitre(reponse.result, donnees.catalogue);
-      if (resultat.etat === 'trouve') reconnu = resultat.produit;
-      else message = MESSAGES[resultat.etat];
-    } catch {
-      message = 'Impossible de lire cette page.';
-    }
-    etat.textContent = message ?? '';
-    afficher();
-    boutonReconnaitre.disabled = false;
+      page = { codes: reponse.result };
+      return;
+    } catch { /* pas de permission : fenêtre ouverte par la bulle, ou page protégée */ }
+    try {
+      // Boutique suivie : la bulle de la page a déjà lu les codes-barres
+      const codes = await chrome.tabs.sendMessage(onglet.id, { type: 'codes' });
+      if (Array.isArray(codes)) page = { codes };
+    } catch { /* aucune bulle sur cette page : on affiche simplement les mieux notés */ }
   }
 
   // Données du bot si elles sont valides ; sinon on garde les données d'exemple, signalées comme telles.
@@ -160,24 +262,37 @@
         donnees = { catalogue: d.catalogue, revendeurs: d.revendeurs, demo: d.demo !== false, genereLe: d.genereLe };
       }
     } catch { /* hors ligne ou fichier invalide */ }
-    if (!donnees.demo) {
+  }
+
+  function afficherSource() {
+    document.getElementById('badge-demo').hidden = !donnees.demo;
+    if (!donnees.demo && donnees.genereLe) {
       const date = new Date(donnees.genereLe).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
-      document.getElementById('alerte').textContent =
-        `Prix mis à jour le ${date}. Certains boutons sont des liens affiliés : la boutique peut nous verser une commission, sans effet sur le classement.`;
+      const pied = document.getElementById('pied-texte');
+      pied.textContent = `Prix du ${date} · liens affiliés`;
+      pied.title = 'Certains liens sont affiliés : la boutique peut nous verser une commission, sans effet sur le classement.';
     }
   }
 
-  // L'usage choisi est retenu pour la prochaine ouverture (sur cet ordinateur seulement).
+  // L'usage et la catégorie choisis sont retenus pour la prochaine ouverture (sur cet ordinateur seulement).
   try {
+    categorieChoisie = localStorage.getItem('categorie');
     const memorise = localStorage.getItem('usage');
-    const case_ = memorise && choix.querySelector(`input[value="${CSS.escape(memorise)}"]`);
-    if (case_) case_.checked = true;
-  } catch { /* stockage indisponible : on garde « Polyvalent » */ }
+    const bouton = memorise && choix.querySelector(`input[value="${CSS.escape(memorise)}"]`);
+    if (bouton) bouton.checked = true;
+  } catch { /* stockage indisponible : « Polyvalent » */ }
+  const partagerUsage = () => globalThis.chrome?.storage?.local.set({ usage: usage() }).catch(() => {});
+  partagerUsage();
 
-  boutonReconnaitre.addEventListener('click', reconnaitrePage);
   choix.addEventListener('change', () => {
     try { localStorage.setItem('usage', usage()); } catch { /* sans importance */ }
+    partagerUsage(); // la bulle des pages produit affiche la note du même usage
     afficher();
   });
-  chargerDonnees().then(afficher);
+
+  Promise.all([lirePage(), chargerDonnees()]).then(() => {
+    if (page.codes) page = reconnaitre(page.codes, donnees.catalogue);
+    afficherSource();
+    afficher();
+  });
 })();

@@ -27,7 +27,7 @@ const lireJson = (fichier) => JSON.parse(fs.readFileSync(path.join(RACINE, 'donn
 
 async function telecharger(url) {
   if (!/^https:\/\//.test(url)) throw new Error('adresse non https');
-  const reponse = await fetch(url, { signal: AbortSignal.timeout(DELAI_MAX_MS), headers: { 'User-Agent': 'score-ecrans-bot' } });
+  const reponse = await fetch(url, { signal: AbortSignal.timeout(DELAI_MAX_MS), headers: { 'User-Agent': 'compara-bot' } });
   if (!reponse.ok) throw new Error(`réponse ${reponse.status}`);
   const taille = Number(reponse.headers.get('content-length'));
   if (taille > TAILLE_MAX) throw new Error('fichier trop gros');
@@ -57,7 +57,7 @@ async function principal() {
 
   const resultat = preparer({
     sources, telechargements,
-    ecrans: lireJson('ecrans.json').ecrans,
+    produits: lireJson('produits.json').produits,
     avis: lireJson('avis.json').avis,
     revendeurs: lireJson('revendeurs.json').revendeurs,
     semaine: lireJson('semaine.json'),

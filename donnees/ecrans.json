@@ -1,4 +1,0 @@
-{
-  "_aide": "Les écrans suivis, rangés par code-barres (EAN). Seuls ces produits sont lus dans les flux. Format de 'specs' : voir donnees-exemple.js (taille, resolution FHD/QHD/4K, frequence, dalle TN/VA/IPS/OLED, tempsReponseMs, garantieAns 1/2/3/5, materiaux metal/aluminium/plastique, reglages). Ne remplir qu'avec des informations vérifiées (fiche du fabricant).",
-  "ecrans": {}
-}

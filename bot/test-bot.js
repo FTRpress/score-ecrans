@@ -24,7 +24,7 @@ const csv = [ENTETE,
 
 const base = {
   sources: [{ boutique: 'Boutique A', secret: 'FLUX_A', vendeur: 'direct' }, { boutique: 'Boutique B', secret: 'FLUX_B', vendeur: null }],
-  ecrans: { [ECRAN]: { nom: 'Écran test', specs: exemple.catalogue[0].specs } },
+  produits: { [ECRAN]: { nom: 'Écran test', specs: exemple.catalogue[0].specs } },
   avis: {}, revendeurs: {}, semaine: { ean: JEU, nom: 'Jeu test' },
   exemple, adaptateur, maintenant,
 };
@@ -67,7 +67,8 @@ const site = construireSite({ catalogue: r.catalogue, revendeurs: r.revendeurs, 
 verifier('site réel : indexable', site['index.html'].includes('noindex'), false);
 verifier('site réel : produit de la semaine affiché', site['index.html'].includes('Jeu test'), true);
 verifier('site réel : lien affilié signalé', site['index.html'].includes('rel="sponsored noopener"') && site['index.html'].includes('Lien affilié'), true);
-verifier('site réel : écran incomplet non classé', site['index.html'].includes('Non classés'), true);
+verifier('site réel : écran incomplet non classé', site['meilleurs-ecrans.html'].includes('Non classés'), true);
+verifier('site réel : accueil par catégorie', site['index.html'].includes('Tout le classement Écrans PC'), true);
 
 // 8. Un nom de produit malveillant est neutralisé
 const piege = [{ ...exemple.catalogue[0], nom: '<script>alert(1)</script>' }];

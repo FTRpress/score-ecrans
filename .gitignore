@@ -7,3 +7,6 @@ _site/
 
 # Aperçu local du site (généré par site/generer.sh)
 score-ecrans-site/
+
+# Captures d'aperçu
+apercu-extension/

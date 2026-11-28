@@ -1,0 +1,4 @@
+{
+  "_aide": "Les produits suivis, rangés par code-barres (EAN). Seuls ces produits sont lus dans les flux. Chaque produit : { \"nom\": \"...\", \"categorie\": \"...\" }. Catégories : ecran, tv, informatique, telephonie, audio, jeu-video, console, electromenager, maison (une autre catégorie est acceptée telle quelle). Les écrans (categorie \"ecran\") ont en plus \"specs\" : taille, resolution FHD/QHD/4K, frequence, dalle TN/VA/IPS/OLED, tempsReponseMs, garantieAns 1/2/3/5, materiaux metal/aluminium/plastique, reglages (voir donnees-exemple.js). Ne remplir qu'avec des informations vérifiées (fiche du fabricant).",
+  "produits": {}
+}

@@ -8,11 +8,11 @@
 
 // ---------- Réglages ----------
 
-const NOM_SITE = 'Score écrans';
+const NOM_SITE = 'Compara';
 const NOMBRE_PAR_CLASSEMENT = 10;
 
 const USAGES = {
-  polyvalent: { fichier: 'index.html', titre: 'Meilleurs écrans PC : le classement noté sur 10', court: 'Tous usages',
+  polyvalent: { fichier: 'meilleurs-ecrans.html', titre: 'Meilleurs écrans PC : le classement noté sur 10', court: 'Tous usages',
     intro: 'Les écrans PC les mieux notés pour un usage polyvalent : jeu occasionnel, travail, films.' },
   jeu: { fichier: 'meilleurs-ecrans-jeu.html', titre: 'Meilleurs écrans PC pour jouer', court: 'Jeu',
     intro: 'Pour le jeu, la qualité d\'image et la fluidité comptent davantage dans la note.' },
@@ -49,22 +49,28 @@ const pastille = (note) => (note === null
 
 // ---------- Morceaux de page ----------
 
+function liens(liste, actif) {
+  return `<ul>${liste.map(([f, t]) => `<li><a href="${f}"${f === actif ? ' aria-current="page"' : ''}>${esc(t)}</a></li>`).join('')}</ul>`;
+}
+
+// Menu principal : une entrée par catégorie (les pages écrans comptent comme « Écrans PC »)
 function menu(pages, actif) {
-  const liens = [
-    ...Object.values(USAGES).map((u) => [u.fichier, u.court]),
-    ...pages.tailles.map((t) => [t.fichier, `${t.taille}"`]),
+  const pageEcran = pages.ecrans.some(([f]) => f === actif);
+  const liste = [
+    ...pages.categories.map((c) => [c.fichier, c.nom]),
     ['methode.html', 'Méthode'],
     ['extension.html', 'Extension'],
   ];
-  return `<nav aria-label="Classements"><ul>${liens.map(([f, t]) =>
-    `<li><a href="${f}"${f === actif ? ' aria-current="page"' : ''}>${esc(t)}</a></li>`).join('')}</ul></nav>`;
+  return `<nav aria-label="Catégories">${liens(liste, pageEcran ? USAGES.polyvalent.fichier : actif)}</nav>`;
 }
 
-// Même logo que l'extension (popup.html) : un écran avec des barres de notes
+// Sous-menu des écrans : usages et tailles
+const sousMenu = (pages, actif) => `<nav class="sous-menu" aria-label="Classements des écrans">${liens(pages.ecrans, actif)}</nav>`;
+
+// Même logo que l'extension (popup.html)
 const LOGO = `<svg class="logo-image" viewBox="0 0 32 32" aria-hidden="true">
 <rect width="32" height="32" rx="8" class="logo-fond"/>
-<rect x="5.5" y="7.5" width="21" height="14" rx="2.5" class="logo-trait"/>
-<path d="M12 25.5h8M16 21.5v4M11 18v-2M14.3 18v-3.5M17.7 18v-5M21 18v-6.5" class="logo-trait"/>
+<path d="M21.2 11.2A7 7 0 1 0 21.2 20.8" class="logo-trait"/>
 </svg>`;
 
 function gabarit({ titre, description, fichier, contenu, pages, demo, maintenant }) {
@@ -83,7 +89,7 @@ ${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="icon" href="
   <a class="logo" href="index.html">${LOGO}<span><strong>${NOM_SITE}</strong><small>Le meilleur choix, noté sur 10</small></span></a>
   ${menu(pages, fichier)}
 </header>
-${demo ? '<p class="demo"><strong>Site en construction.</strong> Les écrans, prix, boutiques et avis de cette version sont inventés pour la démonstration.</p>' : ''}
+${demo ? '<p class="demo"><strong>Site en construction.</strong> Les produits, prix, boutiques et avis de cette version sont inventés pour la démonstration.</p>' : ''}
 <main>
 ${contenu}
 </main>
@@ -127,15 +133,15 @@ function carte(r, rang, ficheDe) {
 </li>`;
 }
 
-function classement(resultats, ficheDe, vide) {
-  const classes = resultats.filter((r) => r.complete).slice(0, NOMBRE_PAR_CLASSEMENT);
+function classement(resultats, ficheDe, vide, nombreMax = NOMBRE_PAR_CLASSEMENT, avecNonClasses = true) {
+  const classes = resultats.filter((r) => r.complete).slice(0, nombreMax);
   const autres = resultats.filter((r) => !r.complete);
   let html = classes.length
     ? `<ol class="classement">${classes.map((r, i) => carte(r, i + 1, ficheDe)).join('')}</ol>`
     : `<p>${esc(vide)}</p>`;
-  if (autres.length) {
+  if (avecNonClasses && autres.length) {
     html += `<h2>Non classés : données insuffisantes</h2>
-<p>Ces écrans n'ont pas les 5 critères complets. Nous préférons ne pas les classer plutôt que d'inventer une note.</p>
+<p>Ces produits n'ont pas tous leurs critères complets. Nous préférons ne pas les classer plutôt que d'inventer une note.</p>
 <ul class="liste-simple">${autres.map((r) => `<li><a href="${ficheDe(r.id)}">${esc(r.nom)}</a></li>`).join('')}</ul>`;
   }
   return html;
@@ -171,8 +177,9 @@ ${tableauOffres(produit.offres)}
 
 // ---------- Pages ----------
 
-function pageFiche(produit, notes, ficheDe) {
+function pageFiche(produit, notes, ficheDe, categorie) {
   const p = notes.polyvalent;
+  const ecran = Boolean(notes.jeu); // les écrans ont une note par usage
   const s = produit.specs || {};
   const lignesSpecs = [
     ['Taille', s.taille && `${nombre(s.taille)} pouces`],
@@ -185,18 +192,17 @@ function pageFiche(produit, notes, ficheDe) {
     ['Réglages', Array.isArray(s.reglages) && s.reglages.join(', ')],
   ].filter(([, v]) => v);
 
-  const notesUsages = Object.entries(USAGES).map(([u, def]) => {
-    const r = notes[u];
-    const valeur = r.complete ? pastille(r.noteGlobale) : '<span class="pastille vide">Données insuffisantes</span>';
-    return `<li><a href="${def.fichier}">${esc(def.court)}</a>${valeur}</li>`;
-  }).join('');
+  const valeur = (r) => (r.complete ? pastille(r.noteGlobale) : '<span class="pastille vide">Données insuffisantes</span>');
+  const notesUsages = ecran
+    ? Object.entries(USAGES).map(([u, def]) => `<li><a href="${def.fichier}">${esc(def.court)}</a>${valeur(notes[u])}</li>`).join('')
+    : `<li>Note globale${valeur(p)}</li>`;
 
   const criteres = Object.entries(p.criteres).map(([k, c]) => `<section class="critere">
   <div class="critere-haut"><h3>${NOMS_CRITERES[k]}</h3>${pastille(c.note)}</div>
   <ul>${c.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
 </section>`).join('');
 
-  return `<p class="fil"><a href="index.html">Classement</a> › ${esc(produit.nom)}</p>
+  return `<p class="fil"><a href="index.html">Accueil</a> › <a href="${categorie.fichier}">${esc(categorie.nom)}</a> › ${esc(produit.nom)}</p>
 <h1>${esc(produit.nom)}</h1>
 <ul class="notes-usages">${notesUsages}</ul>
 ${p.complete ? `<p class="confiance">Confiance dans la note : ${esc(p.confiance)}.</p>` : `<p class="confiance">Note globale non calculée : ${p.criteresManquants.length + p.criteresPartiels.length} critère(s) incomplet(s).</p>`}
@@ -205,35 +211,41 @@ ${p.complete ? `<p class="confiance">Confiance dans la note : ${esc(p.confiance)
 ${tableauOffres(produit.offres)}
 
 <h2>Le détail de la note</h2>
-<p>Notes calculées pour un usage polyvalent. <a href="methode.html">Comment sont-elles calculées ?</a></p>
+<p>${ecran ? 'Notes calculées pour un usage polyvalent. ' : ''}<a href="methode.html">Comment sont-elles calculées ?</a></p>
 ${criteres}
-
+${lignesSpecs.length ? `
 <h2>Caractéristiques</h2>
-<table class="specs"><tbody>${lignesSpecs.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
+<table class="specs"><tbody>${lignesSpecs.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}`;
 }
 
 function pageMethode(moteur) {
   const usages = Object.keys(USAGES);
   const lignes = Object.keys(NOMS_CRITERES).map((k) =>
     `<tr><th>${NOMS_CRITERES[k]}</th>${usages.map((u) => `<td>${pourcent(moteur.POIDS_PAR_USAGE[u][k])}</td>`).join('')}</tr>`).join('');
-  return `<h1>Comment nous notons les écrans</h1>
-<p>Chaque écran reçoit une note sur 10, calculée automatiquement à partir de 5 critères. La même méthode s'applique à tous les écrans.</p>
+  const generique = Object.keys(moteur.POIDS_GENERIQUE).map((k) =>
+    `<tr><th>${NOMS_CRITERES[k]}</th><td>${pourcent(moteur.POIDS_GENERIQUE[k])}</td></tr>`).join('');
+  return `<h1>Comment nous notons</h1>
+<p>Chaque produit reçoit une note sur 10, calculée automatiquement. Il n'est comparé qu'aux produits de sa catégorie : un casque avec des casques, un aspirateur avec des aspirateurs.</p>
 
-<h2>Les 5 critères</h2>
+<h2>Tous les produits : 4 critères</h2>
 <dl class="definitions">
-  <dt>Prix</dt><dd>Le prix livraison comprise de la meilleure offre, comparé à celui des écrans aux caractéristiques proches.</dd>
+  <dt>Prix</dt><dd>Le prix livraison comprise de la meilleure offre, comparé aux prix du même produit dans les autres boutiques suivies.</dd>
   <dt>Avis</dt><dd>La note moyenne des acheteurs, corrigée selon le nombre d'avis, et la part d'avis à 1 étoile.</dd>
-  <dt>Qualité</dt><dd>Matériaux, dalle, réglages, garantie et performances, plus ce que disent les acheteurs de la fabrication, comparés à ce qu'on peut attendre à ce prix.</dd>
   <dt>Livraison</dt><dd>Frais et délai annoncés, et avis des acheteurs sur la livraison.</dd>
   <dt>Fiabilité</dt><dd>Pannes et défauts signalés par les acheteurs, et sérieux de la boutique (note, vente directe, délai de retour).</dd>
 </dl>
+<table class="poids"><thead><tr><th></th><th>Poids</th></tr></thead><tbody>${generique}</tbody></table>
 
-<h2>Le poids de chaque critère</h2>
-<p>Il dépend de l'usage choisi :</p>
+<h2>Les écrans PC : 5 critères</h2>
+<p>Pour les écrans, nous ajoutons la qualité, et le prix est comparé à celui des écrans aux caractéristiques proches.</p>
+<dl class="definitions">
+  <dt>Qualité</dt><dd>Matériaux, dalle, réglages, garantie et performances, plus ce que disent les acheteurs de la fabrication, comparés à ce qu'on peut attendre à ce prix.</dd>
+</dl>
+<p>Le poids de chaque critère dépend de l'usage choisi :</p>
 <table class="poids"><thead><tr><th></th>${usages.map((u) => `<th>${esc(USAGES[u].court)}</th>`).join('')}</tr></thead><tbody>${lignes}</tbody></table>
 
 <h2>Quand il manque des données</h2>
-<p>Si un critère ne peut pas être calculé (par exemple pas assez d'avis ou de délai de livraison connu), nous l'indiquons « non disponible ». Un écran n'est classé que si ses 5 critères sont complets : nous préférons ne pas le classer plutôt que d'inventer une note.</p>
+<p>Si un critère ne peut pas être calculé (par exemple pas assez d'avis ou de délai de livraison connu), nous l'indiquons « non disponible ». Un produit n'est classé que si tous ses critères sont complets : nous préférons ne pas le classer plutôt que d'inventer une note.</p>
 
 <h2>D'où viennent les données</h2>
 <p>Les prix, frais de livraison et disponibilités proviennent des flux produits que les boutiques fournissent officiellement à leurs partenaires d'affiliation. Les avis proviennent uniquement de sources qui autorisent leur réutilisation. Nous ne copions pas automatiquement le contenu de sites qui l'interdisent.</p>
@@ -241,21 +253,21 @@ function pageMethode(moteur) {
 <h2 id="affiliation">Liens affiliés et classement</h2>
 <div class="encadre">
   <p>Les boutons « Voir l'offre » peuvent être des liens affiliés : si vous achetez après avoir cliqué, la boutique peut nous verser une commission, sans surcoût pour vous. C'est ce qui finance le site.</p>
-  <p><strong>Aucune boutique ne paie pour être classée ou mieux notée.</strong> Les écrans sont classés uniquement selon leur note sur 10. Pour chaque écran, l'offre mise en avant est la moins chère livraison comprise, parmi les boutiques bien notées que nous suivons. Les boutiques suivies ne couvrent pas tout le marché.</p>
+  <p><strong>Aucune boutique ne paie pour être classée ou mieux notée.</strong> Les produits sont classés uniquement selon leur note sur 10. Pour chaque produit, l'offre mise en avant est la moins chère livraison comprise, parmi les boutiques bien notées que nous suivons. Les boutiques suivies ne couvrent pas tout le marché.</p>
 </div>`;
 }
 
 function pageExtension() {
-  return `<h1>L'extension Chrome Score écrans</h1>
+  return `<h1>L'extension Chrome Compara</h1>
 <p class="bandeau-info"><strong>Bientôt disponible.</strong> L'extension est en cours de développement et pas encore publiée sur le Chrome Web Store.</p>
-<p>Avec l'extension, vous voyez la note d'un écran directement sur la page de la boutique où vous êtes, sans revenir sur ce site.</p>
+<p>Avec l'extension, vous voyez la note d'un produit directement sur la page de la boutique où vous êtes, sans revenir sur ce site.</p>
 <h2>Comment ça marche</h2>
 <ol>
-  <li>Vous êtes sur la page d'un écran dans une boutique en ligne.</li>
-  <li>Vous cliquez sur l'icône de l'extension.</li>
-  <li>Elle reconnaît l'écran grâce à son code-barres, affiche sa note et vous propose les écrans mieux notés.</li>
+  <li>Vous êtes sur la page d'un produit dans une boutique suivie.</li>
+  <li>Une petite bulle apparaît en bas à droite avec sa note sur 10.</li>
+  <li>Un clic sur la bulle ouvre l'extension : les prix de ce produit dans les autres boutiques et les produits mieux notés de la même catégorie.</li>
 </ol>
-<p>L'extension ne lit la page qu'au moment où vous cliquez. Elle ne suit pas votre navigation et n'enregistre rien. <a href="confidentialite.html">Politique de confidentialité</a></p>`;
+<p>Sur les autres sites, rien n'apparaît : un clic sur l'icône de l'extension affiche les produits les mieux notés, par catégorie. L'extension ne suit pas votre navigation et n'enregistre rien. <a href="confidentialite.html">Politique de confidentialité</a></p>`;
 }
 
 function pageConfidentialite() {
@@ -264,7 +276,8 @@ function pageConfidentialite() {
 <p>Ce site ne crée pas de compte, n'utilise pas de cookies publicitaires et ne contient pas d'outil de mesure d'audience. L'hébergeur (GitHub Pages) peut enregistrer des données techniques de connexion, comme l'adresse IP, pour assurer la sécurité du service.</p>
 <p>Quand vous cliquez sur un lien affilié, vous quittez ce site. La plateforme d'affiliation et la boutique peuvent alors déposer leurs propres cookies, selon leur propre politique de confidentialité, pour savoir que vous venez de chez nous.</p>
 <h2>Dans l'extension Chrome</h2>
-<p>L'extension lit la page ouverte uniquement quand vous cliquez sur « Reconnaître l'écran de cette page », et seulement pour y chercher le code-barres du produit. Elle n'envoie ces informations nulle part, n'enregistre pas votre historique et ne vend aucune donnée.</p>
+<p>Sur les sites des boutiques suivies (Fnac, Darty, Cdiscount, GrosBill, Samsung, E.Leclerc et Dyson), l'extension lit automatiquement la page ouverte, seulement pour y chercher le code-barres du produit et afficher sa note. Sur les autres sites, elle ne lit la page que si vous cliquez sur son icône. Ce code-barres reste sur votre ordinateur : l'extension ne l'envoie nulle part, n'enregistre pas votre historique et ne vend aucune donnée.</p>
+<p>L'extension garde seulement, sur votre ordinateur, vos choix d'affichage : la catégorie et, pour les écrans, l'usage (polyvalent, jeu ou bureautique).</p>
 <p>À l'ouverture, l'extension télécharge la liste des notes et des prix depuis ce site (fichier donnees.json). Ce téléchargement ne contient aucune information sur vous ; comme pour toute page web, l'hébergeur voit l'adresse IP qui le demande.</p>
 <p>Cette politique sera mise à jour avant toute évolution qui changerait ce fonctionnement.</p>
 <h2 id="contact">Contact</h2>
@@ -286,59 +299,104 @@ function pageMentions() {
 
 function construireSite({ catalogue, revendeurs, moteur, produitSemaine = null, maintenant = new Date(), demo = true }) {
   const usages = Object.keys(USAGES);
-  const resultats = Object.fromEntries(usages.map((u) => [u, moteur.classer(catalogue, revendeurs, u)]));
+  const ecrans = catalogue.filter((p) => moteur.categorieDe(p) === 'ecran');
+  const resultats = Object.fromEntries(usages.map((u) => [u, moteur.classer(catalogue, revendeurs, u, 'ecran')]));
 
-  // Une fiche par écran, au nom unique
+  // Une page par catégorie présente (écrans d'abord)
+  const categories = moteur.categoriesDu(catalogue).map((id) => ({
+    id,
+    nom: moteur.nomCategorie(id),
+    fichier: id === 'ecran' ? USAGES.polyvalent.fichier : `meilleurs-${slug(moteur.nomCategorie(id))}.html`,
+    resultats: id === 'ecran' ? resultats.polyvalent : moteur.classer(catalogue, revendeurs, 'polyvalent', id),
+  }));
+  const categorieDe = (p) => categories.find((c) => c.id === moteur.categorieDe(p));
+
+  // Une fiche par produit, au nom unique
   const fiches = new Map();
+  const prises = new Set();
   for (const p of catalogue) {
-    let nom = slug(p.nom) || slug(p.id);
-    for (let i = 2; [...fiches.values()].includes(`ecran-${nom}.html`); i++) nom = `${slug(p.nom)}-${i}`;
-    fiches.set(p.id, `ecran-${nom}.html`);
+    const prefixe = moteur.categorieDe(p) === 'ecran' ? 'ecran' : 'produit';
+    const base = slug(p.nom) || slug(p.id);
+    let fichier = `${prefixe}-${base}.html`;
+    for (let i = 2; prises.has(fichier); i++) fichier = `${prefixe}-${base}-${i}.html`;
+    prises.add(fichier);
+    fiches.set(p.id, fichier);
   }
   const ficheDe = (id) => fiches.get(id);
 
-  // Un classement par taille présente dans le catalogue
-  const tailles = [...new Set(catalogue.map((p) => p.specs?.taille).filter(Number.isFinite))]
+  // Écrans : un classement par taille présente
+  const tailles = [...new Set(ecrans.map((p) => p.specs?.taille).filter(Number.isFinite))]
     .sort((a, b) => a - b)
     .map((taille) => ({ taille, fichier: `meilleurs-ecrans-${String(taille).replace('.', '-')}-pouces.html` }));
 
-  const pages = { tailles };
+  const pages = {
+    categories,
+    ecrans: ecrans.length ? [...Object.values(USAGES).map((u) => [u.fichier, u.court]), ...tailles.map((t) => [t.fichier, `${nombre(t.taille)}"`])] : [],
+  };
   const fichiers = {};
   const ajouter = (fichier, titre, description, contenu) => {
     fichiers[fichier] = gabarit({ titre, description, fichier, contenu, pages, demo, maintenant });
   };
+  const vide = 'Pas encore assez de données pour établir ce classement.';
 
-  for (const u of usages) {
-    const def = USAGES[u];
-    ajouter(def.fichier, def.titre, `${def.intro} Note sur 10, prix livraison comprise et comparaison des boutiques.`,
-      `<h1>${esc(def.titre)}</h1>
+  // Accueil : les 3 mieux notés de chaque catégorie
+  const sections = categories.map((c) => `<section>
+<h2>${esc(c.nom)}</h2>
+${classement(c.resultats, ficheDe, vide, 3, false)}
+<p class="voir-tout"><a href="${c.fichier}">Tout le classement ${esc(c.nom)} ›</a></p>
+</section>`).join('');
+  ajouter('index.html', `${NOM_SITE} : les meilleurs produits notés sur 10`,
+    'Les produits les mieux notés sur 10 par catégorie, avec le meilleur prix livraison comprise.',
+    `<h1>Les meilleurs produits, notés sur 10</h1>
+<p class="intro">Chaque produit est noté sur 10 selon le prix, les avis, la livraison et la fiabilité, et comparé seulement aux produits de sa catégorie.</p>
+${blocSemaine(produitSemaine)}
+${sections || `<p>${vide}</p>`}`);
+
+  if (ecrans.length) {
+    for (const u of usages) {
+      const def = USAGES[u];
+      ajouter(def.fichier, def.titre, `${def.intro} Note sur 10, prix livraison comprise et comparaison des boutiques.`,
+        `<h1>${esc(def.titre)}</h1>
+${sousMenu(pages, def.fichier)}
 <p class="intro">${esc(def.intro)} Chaque écran est noté sur 10 selon le prix, les avis, la qualité, la livraison et la fiabilité.</p>
-${u === 'polyvalent' ? blocSemaine(produitSemaine) : ''}
-${classement(resultats[u], ficheDe, 'Pas encore assez de données pour établir ce classement.')}`);
+${classement(resultats[u], ficheDe, vide)}`);
+    }
+
+    for (const { taille, fichier } of tailles) {
+      const titre = `Meilleurs écrans PC ${nombre(taille)} pouces`;
+      const ids = new Set(ecrans.filter((p) => p.specs?.taille === taille).map((p) => p.id));
+      ajouter(fichier, titre, `Les écrans PC ${nombre(taille)} pouces les mieux notés sur 10, prix livraison comprise.`,
+        `<h1>${esc(titre)}</h1>
+${sousMenu(pages, fichier)}
+<p class="intro">Classement pour un usage polyvalent, parmi les écrans de ${nombre(taille)} pouces que nous suivons.</p>
+${classement(resultats.polyvalent.filter((r) => ids.has(r.id)), ficheDe, vide)}`);
+    }
   }
 
-  for (const { taille, fichier } of tailles) {
-    const titre = `Meilleurs écrans PC ${nombre(taille)} pouces`;
-    const ids = new Set(catalogue.filter((p) => p.specs?.taille === taille).map((p) => p.id));
-    ajouter(fichier, titre, `Les écrans PC ${nombre(taille)} pouces les mieux notés sur 10, prix livraison comprise.`,
+  for (const c of categories.filter((x) => x.id !== 'ecran')) {
+    const titre = `${c.nom} : les mieux notés`;
+    ajouter(c.fichier, titre, `Les produits ${c.nom} les mieux notés sur 10, prix livraison comprise et comparaison des boutiques.`,
       `<h1>${esc(titre)}</h1>
-<p class="intro">Classement pour un usage polyvalent, parmi les écrans de ${nombre(taille)} pouces que nous suivons.</p>
-${classement(resultats.polyvalent.filter((r) => ids.has(r.id)), ficheDe, 'Pas encore assez de données pour établir ce classement.')}`);
+<p class="intro">Chaque produit est noté sur 10 selon le prix, les avis, la livraison et la fiabilité, comparé aux autres produits ${esc(c.nom)} que nous suivons.</p>
+${classement(c.resultats, ficheDe, vide)}`);
   }
 
   for (const p of catalogue) {
-    const notes = Object.fromEntries(usages.map((u) => [u, resultats[u].find((r) => r.id === p.id)]));
+    const c = categorieDe(p);
+    const notes = c.id === 'ecran'
+      ? Object.fromEntries(usages.map((u) => [u, resultats[u].find((r) => r.id === p.id)]))
+      : { polyvalent: c.resultats.find((r) => r.id === p.id) };
     const n = notes.polyvalent;
     const resume = n.complete ? `noté ${nombre(n.noteGlobale)}/10` : 'note en cours de calcul';
     ajouter(ficheDe(p.id), `${p.nom} : avis, note et meilleur prix`,
       `${p.nom} ${resume} : détail de la note, avis des acheteurs et comparaison des prix livraison comprise.`,
-      pageFiche(p, notes, ficheDe));
+      pageFiche(p, notes, ficheDe, c));
   }
 
-  ajouter('methode.html', 'Méthode de notation', 'Comment les écrans sont notés sur 10, d\'où viennent les données et comment fonctionnent les liens affiliés.', pageMethode(moteur));
-  ajouter('extension.html', 'Extension Chrome', 'Voir la note d\'un écran directement sur la page de la boutique, avec l\'extension Chrome Score écrans.', pageExtension());
-  ajouter('confidentialite.html', 'Politique de confidentialité', 'Données personnelles : ce que font ce site et l\'extension Chrome Score écrans.', pageConfidentialite());
-  ajouter('mentions-legales.html', 'Mentions légales', 'Mentions légales du site Score écrans.', pageMentions());
+  ajouter('methode.html', 'Méthode de notation', 'Comment les produits sont notés sur 10, d\'où viennent les données et comment fonctionnent les liens affiliés.', pageMethode(moteur));
+  ajouter('extension.html', 'Extension Chrome', 'Voir la note d\'un produit directement sur la page de la boutique, avec l\'extension Chrome Compara.', pageExtension());
+  ajouter('confidentialite.html', 'Politique de confidentialité', 'Données personnelles : ce que font ce site et l\'extension Chrome Compara.', pageConfidentialite());
+  ajouter('mentions-legales.html', 'Mentions légales', 'Mentions légales du site Compara.', pageMentions());
 
   return fichiers;
 }

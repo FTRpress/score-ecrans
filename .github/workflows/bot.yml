@@ -32,6 +32,7 @@ jobs:
         run: |
           node test-adaptateur.js
           node bot/test-bot.js
+          node test-noter.js
       - name: Collecte et calcul des notes
         run: node bot/collecter.js _site
         env:

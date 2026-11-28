@@ -55,8 +55,10 @@ Dans un terminal, depuis ce dossier, lancer ce petit serveur visible seulement s
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Ouvrir http://127.0.0.1:8000/page-test.html dans Chrome, cliquer sur l'icône de l'extension, puis sur « Reconnaître l'écran de cette page ».
+Ouvrir http://127.0.0.1:8000/page-test.html dans Chrome.
 
-Résultat attendu : le Modèle C est reconnu.
+Résultat attendu : une bulle « 6,4/10 » en bas à droite de la page (l'extension la montre aussi sur 127.0.0.1 pour ces essais). Un clic sur la bulle, ou sur l'icône de l'extension, ouvre « Sur cette page : Modèle C » avec ses prix par boutique.
+
+La bulle n'apparaît que sur les boutiques listées dans `manifest.json` (`content_scripts`).
 
 Limites : la reconnaissance dépend du code-barres déclaré par la page (JSON-LD ou `itemprop`). Elle ne lit pas les titres. Une page avec plusieurs codes est refusée. Certains sites peuvent ne déclarer aucun code, ou garder celui du produit précédent après un changement sans rechargement. Aucun site marchand n'a été testé : vérifier d'abord que leurs conditions autorisent cette lecture.

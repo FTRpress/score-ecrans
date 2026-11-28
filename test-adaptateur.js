@@ -17,7 +17,7 @@ const ENTETE = 'ean,price,currency,delivery_cost,delivery_time,in_stock,conditio
 
 // Fabrique un code-barres fictif avec une clé de contrôle correcte.
 function eanFictif(n) {
-  const base = `20000000000${n}`;
+  const base = `2000000000${String(n).padStart(2, '0')}`;
   let total = 0;
   for (let i = 0; i < 12; i++) total += Number(base[i]) * (i % 2 ? 3 : 1);
   return base + ((10 - (total % 10)) % 10);
@@ -27,7 +27,7 @@ function eanFictif(n) {
 const fiches = {}, avis = {}, revendeurs = {}, csvParBoutique = {};
 exemple.catalogue.forEach((p, i) => {
   const ean = eanFictif(i);
-  fiches[ean] = { nom: p.nom, specs: p.specs };
+  fiches[ean] = { nom: p.nom, specs: p.specs, ...(p.categorie ? { categorie: p.categorie } : {}) };
   avis[ean] = { source: 'fictif', ...p.avis };
   for (const o of p.offres) {
     (csvParBoutique[o.boutique] ??= [ENTETE]).push(
@@ -122,7 +122,7 @@ verifier('rien du tout : aucune note, pas de plantage', [vide.noteGlobale, vide.
 const seul = classer([copie(exemple.catalogue[2])], exemple.revendeurs)[0];
 verifier('un seul écran : pas de comparaison de prix', [seul.criteres.prix.note, seul.criteres.qualite.partiel], [null, true]);
 
-const melange = copie(exemple.catalogue);
+const melange = copie(exemple.catalogue).filter((p) => !p.categorie); // les écrans seulement
 delete melange[1].avis; // le mieux noté perd ses avis
 const ordre = classer(melange, exemple.revendeurs);
 verifier('un écran incomplet passe après les notes complètes', [ordre[5].id, ordre.slice(0, 5).every((r) => r.complete)], ['B', true]);
