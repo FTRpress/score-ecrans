@@ -117,6 +117,15 @@ function delai(offre) {
   return Number.isFinite(j) ? `livré en ${j} jour${j > 1 ? 's' : ''}` : 'délai non communiqué';
 }
 
+// Photo du produit, fournie par la boutique dans son flux. Sans photo : un cadre vide discret.
+const ICONE_PHOTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M5 17l4.5-4.5 3 3 2.5-2.5L19 17"/></svg>';
+function photo(url, nom, classe) {
+  if (typeof url === 'string' && /^https:\/\/[^\s"'<>]+$/.test(url)) {
+    return `<img class="photo ${classe}" src="${esc(url)}" alt="${esc(nom)}" loading="lazy" decoding="async" referrerpolicy="no-referrer">`;
+  }
+  return `<span class="photo ${classe} sans-photo" aria-hidden="true">${ICONE_PHOTO}</span>`;
+}
+
 function carte(r, rang, ficheDe) {
   const o = r.meilleureOffre;
   const criteres = Object.entries(r.criteres).map(([k, c]) =>
@@ -124,6 +133,7 @@ function carte(r, rang, ficheDe) {
   return `<li class="carte">
   <div class="carte-haut">
     <span class="rang">${rang}</span>
+    ${photo(r.image, r.nom, 'petite')}
     <h3><a href="${ficheDe(r.id)}">${esc(r.nom)}</a></h3>
     ${pastille(r.noteGlobale)}
   </div>
@@ -173,11 +183,16 @@ function blocMoment(articles) {
     const sansPrix = a.versions.filter((v) => !v.offres?.length);
     const plateformes = a.versions.map((v) => v.plateforme).filter(Boolean);
     return `<li class="article-moment">
+  <div class="moment-haut">
+  ${photo(a.image, a.nom, 'grande')}
+  <div>
   <h2>${esc(a.nom)}</h2>
   ${a.detail || plateformes.length ? `<p class="moment-detail">${[a.detail, plateformes.length ? `sur ${plateformes.join(' et ')}` : null].filter(Boolean).map(esc).join(', ')}</p>` : ''}
   ${avecPrix.map((v) => `${v.plateforme ? `<h3>${esc(v.plateforme)}</h3>` : ''}
   <p>Où l'acheter au meilleur prix, livraison comprise :</p>
   ${tableauOffres(v.offres)}`).join('')}
+  </div>
+  </div>
   ${sansPrix.length ? `<p class="moment-attente">${sansPrix.some((v) => v.plateforme) && avecPrix.length ? `${esc(sansPrix.map((v) => v.plateforme).filter(Boolean).join(', '))} : ` : ''}Prix bientôt comparés : ils arriveront dès que les boutiques partenaires nous les enverront.</p>` : ''}
 </li>`;
   };
@@ -216,7 +231,10 @@ function pageFiche(produit, notes, ficheDe, categorie) {
 </section>`).join('');
 
   return `<p class="fil"><a href="index.html">Accueil</a> › <a href="${categorie.fichier}">${esc(categorie.nom)}</a> › ${esc(produit.nom)}</p>
+<div class="fiche-haut">
+${photo(produit.image, produit.nom, 'grande')}
 <h1>${esc(produit.nom)}</h1>
+</div>
 <ul class="notes-usages">${notesUsages}</ul>
 ${p.complete ? `<p class="confiance">Confiance dans la note : ${esc(p.confiance)}.</p>` : `<p class="confiance">Note globale non calculée : ${p.criteresManquants.length + p.criteresPartiels.length} critère(s) incomplet(s).</p>`}
 
@@ -291,6 +309,7 @@ function pageConfidentialite() {
 <h2>Dans l'extension Chrome</h2>
 <p>Sur les sites des boutiques suivies (Fnac, Darty, Cdiscount, GrosBill, Samsung, E.Leclerc et Dyson), l'extension lit automatiquement la page ouverte, seulement pour y chercher le code-barres du produit et afficher sa note. Sur les autres sites, elle ne lit la page que si vous cliquez sur son icône. Ce code-barres reste sur votre ordinateur : l'extension ne l'envoie nulle part, n'enregistre pas votre historique et ne vend aucune donnée.</p>
 <p>L'extension garde seulement, sur votre ordinateur, vos choix d'affichage : la catégorie et, pour les écrans, l'usage (polyvalent, jeu ou bureautique).</p>
+<p>Les photos des produits sont affichées directement depuis les serveurs des boutiques, qui les fournissent à leurs partenaires : comme pour toute image sur le web, la boutique voit alors l'adresse IP qui la demande (sans savoir de quelle page vous venez).</p>
 <p>À l'ouverture, l'extension télécharge la liste des notes et des prix depuis ce site (fichier donnees.json). Ce téléchargement ne contient aucune information sur vous ; comme pour toute page web, l'hébergeur voit l'adresse IP qui le demande.</p>
 <p>Cette politique sera mise à jour avant toute évolution qui changerait ce fonctionnement.</p>
 <h2 id="contact">Contact</h2>
@@ -313,14 +332,18 @@ function pageMentions() {
 function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], maintenant = new Date(), demo = true }) {
   const usages = Object.keys(USAGES);
   const ecrans = catalogue.filter((p) => moteur.categorieDe(p) === 'ecran');
-  const resultats = Object.fromEntries(usages.map((u) => [u, moteur.classer(catalogue, revendeurs, u, 'ecran')]));
+  // Les classements gardent la photo de chaque produit (venue du flux de la boutique)
+  const images = new Map(catalogue.map((p) => [p.id, p.image]));
+  const classer = (usage, categorie) => moteur.classer(catalogue, revendeurs, usage, categorie)
+    .map((r) => (images.get(r.id) ? { ...r, image: images.get(r.id) } : r));
+  const resultats = Object.fromEntries(usages.map((u) => [u, classer(u, 'ecran')]));
 
   // Une page par catégorie présente (écrans d'abord)
   const categories = moteur.categoriesDu(catalogue).map((id) => ({
     id,
     nom: moteur.nomCategorie(id),
     fichier: id === 'ecran' ? USAGES.polyvalent.fichier : `meilleurs-${slug(moteur.nomCategorie(id))}.html`,
-    resultats: id === 'ecran' ? resultats.polyvalent : moteur.classer(catalogue, revendeurs, 'polyvalent', id),
+    resultats: id === 'ecran' ? resultats.polyvalent : classer('polyvalent', id),
   }));
   const categorieDe = (p) => categories.find((c) => c.id === moteur.categorieDe(p));
 

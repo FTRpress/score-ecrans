@@ -81,6 +81,19 @@ h2 { margin: 36px 0 12px; font-size: 1.3rem; font-weight: 600; }
 .moment table a { color: inherit; }
 .moment .mention { display: block; margin: 14px 0 0; color: inherit; opacity: 0.6; }
 
+/* Photos des produits (fournies par les boutiques) */
+.photo { flex: none; display: grid; place-items: center; border-radius: 8px; background: #ffffff; object-fit: contain; }
+.photo.petite { width: 56px; height: 56px; border: 1px solid var(--bord); padding: 3px; }
+.photo.grande { width: 120px; height: 120px; padding: 6px; }
+.sans-photo { background: var(--surface); padding: 0 !important; }
+.sans-photo svg { width: 42%; height: 42%; fill: none; stroke: var(--doux); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; }
+.moment-haut, .fiche-haut { display: flex; align-items: center; gap: 18px; }
+.moment .sans-photo { background: color-mix(in srgb, var(--accent-texte) 10%, transparent); }
+.moment .sans-photo svg { stroke: var(--accent-texte); opacity: 0.55; }
+.fiche-haut { margin-top: 12px; }
+.fiche-haut h1 { margin: 0; }
+.fiche-haut .photo.grande { border: 1px solid var(--bord); }
+
 /* Classement */
 .classement { margin: 16px 0; padding: 0; list-style: none; }
 .carte { margin-bottom: 12px; padding: 16px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte); }
@@ -133,6 +146,10 @@ footer p { margin: 6px 0; }
   h1 { font-size: 1.5rem; }
   .moment { padding: 18px; }
   .article-moment h2 { font-size: 1.4rem; }
+  .photo.grande { width: 88px; height: 88px; }
+  .moment-haut, .fiche-haut { gap: 14px; }
+  .photo.petite { width: 44px; height: 44px; }
+  .carte-haut { gap: 10px; }
   .offres thead { display: none; }
   .offres tr { display: grid; grid-template-columns: repeat(3, 1fr); padding: 8px 0; border-bottom: 1px solid var(--bord); }
   .offres td { border: 0; padding: 4px 12px; }

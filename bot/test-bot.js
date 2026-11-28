@@ -78,5 +78,16 @@ const piege = [{ ...exemple.catalogue[0], nom: '<script>alert(1)</script>' }];
 const sitePiege = construireSite({ catalogue: piege, revendeurs: exemple.revendeurs, moteur, maintenant });
 verifier('nom échappé', Object.values(sitePiege).some((h) => h.includes('<script>alert')), false);
 
+// 9. Photos du flux : gardées si https, ignorées sinon, et affichées sur le site
+const csvPhotos = [`${ENTETE},image_url`,
+  `${ECRAN},129.00,EUR,0,2,1,new,https://exemple.test/ecran,http://exemple.test/non-securise.jpg`,
+  `${JEU},64.99,EUR,4.99,3,1,new,https://exemple.test/jeu,https://exemple.test/jeu.jpg`].join('\n');
+r = preparer({ ...base, telechargements: { 'Boutique A': { csv: csvPhotos, collecteLe } } });
+verifier('photo : article du moment', r.articlesMoment[0].image, 'https://exemple.test/jeu.jpg');
+verifier('photo : lien non sécurisé ignoré', r.catalogue[0].image, undefined);
+const sitePhotos = construireSite({ catalogue: r.catalogue, revendeurs: r.revendeurs, moteur, articlesMoment: r.articlesMoment, maintenant, demo: r.demo });
+verifier('photo : affichée sur l\'accueil', sitePhotos['index.html'].includes('<img class="photo grande" src="https://exemple.test/jeu.jpg"'), true);
+verifier('photo : cadre vide sur la fiche sans photo', Object.entries(sitePhotos).some(([f, h]) => f.startsWith('ecran-') && h.includes('sans-photo')), true);
+
 console.log(`\n${reussis} test(s) réussi(s), ${rates} échec(s).`);
 if (rates) throw new Error('Des tests ont échoué.');

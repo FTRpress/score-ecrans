@@ -78,11 +78,16 @@ function preparer({ sources, telechargements, produits, avis, revendeurs, moment
     return { erreur: 'Tous les flux ont été écartés : rien n\'est publié, le site précédent reste en ligne.', journal };
   }
 
-  const articlesMoment = articles.map((a) => ({ nom: a.nom, detail: a.detail, versions: a.versions.map((v) => {
-    const offres = v.code ? r.offres[v.code] || [] : [];
-    if (v.code && !offres.length) journal.push(`Article du moment « ${a.nom} »${v.plateforme ? ` (${v.plateforme})` : ''} : aucune offre en stock trouvée dans les flux.`);
-    return { plateforme: v.plateforme, offres };
-  }) }));
+  const articlesMoment = articles.map((a) => {
+    const versions = a.versions.map((v) => {
+      const offres = v.code ? r.offres[v.code] || [] : [];
+      if (v.code && !offres.length) journal.push(`Article du moment « ${a.nom} »${v.plateforme ? ` (${v.plateforme})` : ''} : aucune offre en stock trouvée dans les flux.`);
+      return { plateforme: v.plateforme, offres };
+    });
+    // Photo fournie par une boutique dans son flux, s'il y en a une
+    const image = versions.flatMap((v) => v.offres).find((o) => o.image)?.image;
+    return { nom: a.nom, detail: a.detail, ...(image ? { image } : {}), versions };
+  });
   const catalogue = r.catalogue.filter((p) => !aPart.has(p.id));
 
   journal.push(`${catalogue.length} produit(s) avec au moins une offre, ${r.rejets.length} donnée(s) écartée(s), ${r.avertissements.length} avertissement(s).`);

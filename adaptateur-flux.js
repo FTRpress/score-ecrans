@@ -20,6 +20,7 @@ const COLONNES_PAR_DEFAUT = {
   stock: 'in_stock',
   etat: 'condition',
   lien: 'deep_link',
+  image: 'image_url', // facultative : photo du produit fournie par la boutique (autorisée pour les affiliés)
 };
 
 const VALEURS = {
@@ -179,7 +180,8 @@ function lireOffre(ligne, source, colonnes) {
     raisons,
     manques,
     direct: vendeur.direct,
-    offre: { boutique: vendeur.boutique, prix, livraison: { prix: fraisLivraison, delaiJours }, lien: v('lien') },
+    offre: { boutique: vendeur.boutique, prix, livraison: { prix: fraisLivraison, delaiJours }, lien: v('lien'),
+      ...(/^https:\/\/[^\s"'<>]+$/.test(v('image')) ? { image: v('image') } : {}) },
   };
 }
 
@@ -228,7 +230,7 @@ function transformer({ sources, fiches = {}, avis = {}, revendeurs = {}, mainten
     try { lignes = lireCsv(source.csv, source.separateur); } catch (e) { rejeterSource(e.message); continue; }
     const entetes = (lignes[0] || []).map((e) => e.trim());
     const colonnes = { ...COLONNES_PAR_DEFAUT, ...source.colonnes };
-    const facultatives = ['fraisLivraison', 'delai', ...(source.etatSiVide ? ['etat'] : [])];
+    const facultatives = ['fraisLivraison', 'delai', 'image', ...(source.etatSiVide ? ['etat'] : [])];
     const requises = Object.keys(colonnes).filter((c) => !facultatives.includes(c)).map((c) => colonnes[c]);
     if (source.vendeur !== 'direct') requises.push(source.vendeur.colonne);
     const manquantes = requises.filter((c) => !entetes.includes(c));
@@ -286,6 +288,8 @@ function transformer({ sources, fiches = {}, avis = {}, revendeurs = {}, mainten
 
     const produit = { id: ean, nom: fiche.nom, specs: fiche.specs || {}, offres: liste.map((x) => x.offre) };
     if (categorie) produit.categorie = categorie;
+    const image = liste.find((x) => x.offre.image)?.offre.image;
+    if (image) produit.image = image; // photo de la première boutique qui en fournit une
     if (avisUtiles) produit.avis = avisUtiles;
     catalogue.push(produit);
   }
