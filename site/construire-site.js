@@ -41,11 +41,30 @@ function dateFr(d) {
   return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
 }
 
-// Couleur de la note : vert (bon), orange (moyen), rouge (faible)
-const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
+// Les trois niveaux de notation (vert, orange, rouge) viennent du moteur : NIVEAUX dans moteur-score.js.
+// Réglés au début de construireSite().
+let NIVEAUX_NOTE = [];
+const niveauDe = (note) => NIVEAUX_NOTE.find((n) => note >= n.min) ?? NIVEAUX_NOTE[NIVEAUX_NOTE.length - 1];
+const niveau = (note) => niveauDe(note).id;
+// Petite note teintée (notes des critères)
 const pastille = (note) => (note === null
   ? '<span class="pastille vide">–</span>'
   : `<span class="pastille ${niveau(note)}">${nombre(note)}<small>/10</small></span>`);
+// Note globale : carré de couleur pleine, chiffre blanc, « /10 » en dessous
+const noteCarree = (note, classe = '') => (note === null
+  ? '<span class="pastille vide">–</span>'
+  : `<span class="note-carree ${niveau(note)} ${classe}" title="${esc(niveauDe(note).titre)}"><strong>${nombre(note)}</strong><small>/10</small></span>`);
+
+// Légende : « Les trois niveaux de notation », avec un exemple de note pour chacun
+function legendeNiveaux() {
+  const exemples = { bon: 9.2, moyen: 7.1, faible: 4.3 };
+  const bornes = NIVEAUX_NOTE.map((n, i) => (i === 0 ? `Note de ${nombre(n.min)} à 10`
+    : n.min > 0 ? `Note de ${nombre(n.min)} à ${nombre(NIVEAUX_NOTE[i - 1].min - 0.1)}` : `Note sous ${nombre(NIVEAUX_NOTE[i - 1].min)}`));
+  return `<section class="niveaux" aria-labelledby="titre-niveaux">
+<h2 id="titre-niveaux">Les trois niveaux de notation</h2>
+<ul>${NIVEAUX_NOTE.map((n, i) => `<li>${noteCarree(exemples[n.id] ?? n.min)}<div><strong>${esc(n.titre)}</strong><span>${esc(n.phrase)}</span><small>${bornes[i]}</small></div></li>`).join('')}</ul>
+</section>`;
+}
 
 // ---------- Morceaux de page ----------
 
@@ -53,11 +72,14 @@ function liens(liste, actif) {
   return `<ul>${liste.map(([f, t]) => `<li><a href="${f}"${f === actif ? ' aria-current="page"' : ''}>${esc(t)}</a></li>`).join('')}</ul>`;
 }
 
+// Noms courts pour le menu (le nom complet reste dans les titres des pages)
+const NOMS_COURTS = { ecran: 'Écrans', bricolage: 'Bricolage', sport: 'Sport', mobilier: 'Mobilier', tv: 'TV', telephonie: 'Téléphones' };
+
 // Menu principal : une entrée par catégorie (les pages écrans comptent comme « Écrans PC »)
 function menu(pages, actif) {
   const pageEcran = pages.ecrans.some(([f]) => f === actif);
   const liste = [
-    ...pages.categories.map((c) => [c.fichier, c.nom]),
+    ...pages.categories.map((c) => [c.fichier, NOMS_COURTS[c.id] ?? c.nom]),
     ['methode.html', 'Méthode'],
     ['extension.html', 'Extension'],
   ];
@@ -67,10 +89,11 @@ function menu(pages, actif) {
 // Sous-menu des écrans : usages et tailles
 const sousMenu = (pages, actif) => `<nav class="sous-menu" aria-label="Classements des écrans">${liens(pages.ecrans, actif)}</nav>`;
 
-// Même logo que l'extension (popup.html)
-const LOGO = `<svg class="logo-image" viewBox="0 0 32 32" aria-hidden="true">
-<rect width="32" height="32" rx="8" class="logo-fond"/>
-<path d="M21.2 11.2A7 7 0 1 0 21.2 20.8" class="logo-trait"/>
+// Même logo que l'extension (icones/logo.svg) : une loupe avec une coche
+const LOGO = `<svg class="logo-image" viewBox="0 0 128 128" aria-hidden="true">
+<path d="M82 82l28 28" stroke="#0B57D0" stroke-width="20" stroke-linecap="round"/>
+<circle cx="54" cy="54" r="38" fill="#FFFFFF" stroke="#1A73E8" stroke-width="14"/>
+<path d="M36 55l13 13 24-26" fill="none" stroke="#188038" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
 function gabarit({ titre, description, fichier, contenu, pages, demo, maintenant }) {
@@ -86,11 +109,13 @@ ${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="icon" href="
 </head>
 <body>
 <header class="entete">
-  <a class="logo" href="index.html">${LOGO}<span><strong>${NOM_SITE}</strong><small>Le meilleur choix, noté sur 10</small></span></a>
+  <div class="entete-dedans">
+  <a class="logo" href="index.html">${LOGO}<strong>${NOM_SITE}</strong></a>
   ${menu(pages, fichier)}
+  </div>
 </header>
 ${demo ? '<p class="demo"><strong>Site en construction.</strong> Les produits, prix, boutiques et avis de cette version sont inventés pour la démonstration.</p>' : ''}
-<main>
+<main${fichier === 'index.html' ? ' class="large"' : ''}>
 ${contenu}
 </main>
 <footer>
@@ -134,8 +159,8 @@ function carte(r, rang, ficheDe) {
   <div class="carte-haut">
     <span class="rang">${rang}</span>
     ${photo(r.image, r.nom, 'petite')}
-    <h3><a href="${ficheDe(r.id)}">${esc(r.nom)}</a></h3>
-    ${pastille(r.noteGlobale)}
+    <div class="carte-nom"><h3><a href="${ficheDe(r.id)}">${esc(r.nom)}</a></h3><small class="niveau-titre ${niveau(r.noteGlobale)}">${esc(niveauDe(r.noteGlobale).titre)}</small></div>
+    ${noteCarree(r.noteGlobale)}
   </div>
   ${o ? `<p class="offre"><strong>${euros(o.prixTotal)}</strong> livraison comprise chez ${esc(o.boutique)}, ${delai(o)}</p>` : '<p class="offre">Aucune offre comparable pour le moment.</p>'}
   <ul class="mini-criteres">${criteres}</ul>
@@ -203,13 +228,52 @@ function blocMoment(articles) {
 </section>`;
 }
 
+// Haut de l'accueil : grand titre à gauche, carte du produit le mieux noté à droite
+function carteVedette(r, produit, categorie, ficheDe) {
+  const o = r.meilleureOffre;
+  const barres = Object.entries(r.criteres).filter(([, c]) => c.note !== null).map(([k, c]) => `<li><span>${NOMS_CRITERES[k]}</span>
+    <span class="barre"><span class="${niveau(c.note)}" style="width:${Math.round(c.note * 10)}%"></span></span><strong>${nombre(c.note)}</strong></li>`).join('');
+  const offres = (produit?.offres || [])
+    .map((x) => ({ boutique: x.boutique, total: Number.isFinite(x.livraison?.prix) ? x.prix + x.livraison.prix : null }))
+    .filter((x) => x.total !== null)
+    .sort((a, b) => a.total - b.total)
+    .slice(0, 4);
+  return `<aside class="vedette" aria-label="Le produit le mieux noté">
+  <div class="vedette-haut">
+    ${photo(r.image, r.nom, 'petite')}
+    <div class="vedette-nom"><a href="${ficheDe(r.id)}">${esc(r.nom)}</a><small><span class="niveau-titre ${niveau(r.noteGlobale)}">${esc(niveauDe(r.noteGlobale).titre)}</span> · n°1 en ${esc(categorie.nom)}</small></div>
+    ${noteCarree(r.noteGlobale)}
+  </div>
+  <div class="vedette-corps">
+    ${o ? `<p class="vedette-prix"><strong>${euros(o.prixTotal)}</strong><span>Meilleure offre chez ${esc(o.boutique)}, livraison comprise</span></p>` : ''}
+    <ul class="barres">${barres}</ul>
+  </div>
+  ${offres.length ? `<ul class="puces-offres">${offres.map((x) => `<li${x.boutique === o?.boutique ? ' class="meilleure"' : ''}><span class="point"></span>${esc(x.boutique)} <strong>${euros(x.total)}</strong></li>`).join('')}</ul>` : ''}
+</aside>`;
+}
+
+function accroche({ vedette, categories, nbProduits, nbBoutiques }) {
+  return `<section class="accroche">
+<div class="accroche-texte">
+  <h1>Le bon produit, <span>au meilleur prix.</span></h1>
+  <p class="accroche-intro">Chaque produit est noté sur 10 face aux autres produits de sa catégorie, et la meilleure offre livraison comprise. Gratuit, sans créer de compte.</p>
+  <a class="bouton bouton-grand" href="extension.html"><span class="rond-logo">${LOGO}</span>Découvrir l'extension Chrome</a>
+  <p class="accroche-note">Gratuite, bientôt sur le Chrome Web Store</p>
+  ${categories.length ? `<p class="accroche-liens">Classements : ${categories.map((c) => `<a href="${c.fichier}">${esc(c.nom)}</a>`).join(' · ')}</p>` : ''}
+</div>
+${vedette || ''}
+</section>
+<div class="chiffres">
+  <p><strong>${nbProduits}</strong> produit${nbProduits > 1 ? 's' : ''} noté${nbProduits > 1 ? 's' : ''} dans <strong>${categories.length}</strong> catégorie${categories.length > 1 ? 's' : ''}</p>
+  <p><strong>${nbBoutiques}</strong> boutique${nbBoutiques > 1 ? 's' : ''} comparée${nbBoutiques > 1 ? 's' : ''} · mis à jour chaque jour</p>
+</div>`;
+}
+
 // ---------- Pages ----------
 
-function pageFiche(produit, notes, ficheDe, categorie) {
-  const p = notes.polyvalent;
-  const ecran = Boolean(notes.jeu); // les écrans ont une note par usage
-  const s = produit.specs || {};
-  const lignesSpecs = [
+// Caractéristiques d'un écran, dans l'ordre d'affichage (valeurs absentes : null)
+function lignesSpecsEcran(s = {}) {
+  return [
     ['Taille', s.taille && `${nombre(s.taille)} pouces`],
     ['Définition', s.resolution],
     ['Fréquence', s.frequence && `${nombre(s.frequence)} Hz`],
@@ -218,15 +282,135 @@ function pageFiche(produit, notes, ficheDe, categorie) {
     ['Garantie', s.garantieAns && `${s.garantieAns} an${s.garantieAns > 1 ? 's' : ''}`],
     ['Matériaux', s.materiaux && `châssis ${MATERIAUX[s.materiaux.chassis] ?? '?'}, pied ${MATERIAUX[s.materiaux.pied] ?? '?'}`],
     ['Réglages', Array.isArray(s.reglages) && s.reglages.join(', ')],
-  ].filter(([, v]) => v);
+  ].map(([k, v]) => [k, v || null]);
+}
 
-  const valeur = (r) => (r.complete ? pastille(r.noteGlobale) : '<span class="pastille vide">Données insuffisantes</span>');
-  const notesUsages = ecran
-    ? Object.entries(USAGES).map(([u, def]) => `<li><a href="${def.fichier}">${esc(def.court)}</a>${valeur(notes[u])}</li>`).join('')
-    : `<li>Note globale${valeur(p)}</li>`;
+// Autres catégories : la liste du moteur (caracteristiquesDe), réglée au début de construireSite().
+let caracteristiquesCategorie = () => [];
+function valeurCaracteristique(v, unite) {
+  if (typeof v === 'boolean') return v ? 'Oui' : 'Non';
+  if (typeof v === 'number' && Number.isFinite(v)) return unite ? `${nombre(v)} ${unite === 'an' && v > 1 ? 'ans' : unite}` : nombre(v);
+  if (Array.isArray(v)) {
+    const textes = v.filter((x) => typeof x === 'string' && x.trim());
+    return textes.length ? textes.join(', ') : null;
+  }
+  if (typeof v === 'string' && v.trim()) return unite && /^[\d\s×x.,]+$/.test(v.trim()) ? `${v.trim()} ${unite}` : v.trim();
+  return null;
+}
+// [nom affiché, valeur ou null] pour chaque caractéristique de la catégorie
+function lignesCaracteristiques(categorie, specs) {
+  if (categorie === 'ecran') return lignesSpecsEcran(specs || {});
+  const s = specs || {};
+  return caracteristiquesCategorie(categorie).map(([cle, titre, unite]) => [titre, valeurCaracteristique(s[cle], unite)]);
+}
+
+// Avantages et inconvénients : les critères excellents (vert) et ceux sous la note « bon produit » (rouge),
+// avec la phrase du calcul qui l'explique.
+const POINTS = {
+  prix: ['Prix intéressant', 'Prix élevé'],
+  avis: ['Très apprécié des acheteurs', 'Avis des acheteurs mitigés'],
+  qualite: ['Bonne qualité pour ce prix', 'Qualité en retrait pour ce prix'],
+  livraison: ['Livraison rapide et peu chère', 'Livraison lente ou chère'],
+  fiabilite: ['Peu de pannes signalées', 'Fiabilité à surveiller'],
+};
+const EXPLICATION = {
+  prix: (d) => d[d.length - 1],
+  avis: (d) => d[0],
+  qualite: (d) => d[1],
+  livraison: (d) => d.slice(0, 2).join(' '),
+  fiabilite: (d) => d.join(' '),
+};
+function pourEtContre(criteres) {
+  const [excellent, bon] = [NIVEAUX_NOTE[0].min, NIVEAUX_NOTE[1].min];
+  const point = ([k, c], i) => `<li><strong>${esc(POINTS[k]?.[i] ?? NOMS_CRITERES[k])}</strong> ${pastille(c.note)}<span>${esc(EXPLICATION[k]?.(c.details) ?? '')}</span></li>`;
+  const notes = Object.entries(criteres).filter(([, c]) => c.note !== null);
+  const pour = notes.filter(([, c]) => c.note >= excellent).sort((a, b) => b[1].note - a[1].note);
+  const contre = notes.filter(([, c]) => c.note < bon).sort((a, b) => a[1].note - b[1].note);
+  return `<div class="pour-contre">
+<div class="pour"><h3>Points forts</h3>${pour.length ? `<ul>${pour.map((x) => point(x, 0)).join('')}</ul>` : `<p>Aucun critère à ${nombre(excellent)}/10 ou plus.</p>`}</div>
+<div class="contre"><h3>Points faibles</h3>${contre.length ? `<ul>${contre.map((x) => point(x, 1)).join('')}</ul>` : `<p>Aucun critère sous ${nombre(bon)}/10.</p>`}</div>
+</div>`;
+}
+
+// Historique du meilleur prix : petit graphique en escalier (au moins 2 jours), sinon une phrase honnête.
+function historiquePrix(points, demo) {
+  if (!points || points.length < 2) {
+    return `<p class="discret-site">${demo
+      ? 'Bientôt disponible : le meilleur prix sera enregistré chaque jour dès que les boutiques partenaires nous enverront leurs prix.'
+      : 'Le meilleur prix est enregistré chaque jour : le graphique apparaîtra dès demain.'}</p>`;
+  }
+  const L = 640, H = 190, g = 58, d = 14, h = 14, b = 30;
+  const temps = points.map((p) => Date.parse(`${p.date}T12:00:00Z`));
+  const prix = points.map((p) => p.prix);
+  const [t0, t1] = [Math.min(...temps), Math.max(...temps)];
+  const [pMin, pMax] = [Math.min(...prix), Math.max(...prix)];
+  const marge = (pMax - pMin) * 0.2 || pMax * 0.05;
+  const [bas, haut] = [pMin - marge, pMax + marge];
+  const X = (t) => g + ((t - t0) / (t1 - t0)) * (L - g - d);
+  const Y = (v) => h + ((haut - v) / (haut - bas)) * (H - h - b);
+  const r1 = (n) => Math.round(n * 10) / 10;
+  let trace = `M${r1(X(temps[0]))} ${r1(Y(prix[0]))}`;
+  for (let i = 1; i < points.length; i++) trace += `H${r1(X(temps[i]))}V${r1(Y(prix[i]))}`;
+  const iMin = prix.indexOf(pMin);
+  const jour = (p) => new Date(`${p.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
+  const dernier = points[points.length - 1];
+  return `<figure class="historique">
+<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Meilleur prix du ${esc(jour(points[0]))} au ${esc(jour(dernier))} : de ${esc(euros(pMin))} à ${esc(euros(pMax))}">
+<line class="axe" x1="${g}" x2="${L - d}" y1="${r1(Y(pMax))}" y2="${r1(Y(pMax))}"/><line class="axe" x1="${g}" x2="${L - d}" y1="${r1(Y(pMin))}" y2="${r1(Y(pMin))}"/>
+<text x="${g - 8}" y="${r1(Y(pMax)) + 4}" text-anchor="end">${esc(euros(pMax))}</text><text x="${g - 8}" y="${r1(Y(pMin)) + 4}" text-anchor="end">${esc(euros(pMin))}</text>
+<path class="courbe" d="${trace}H${L - d}"/>
+<circle class="point-bas" cx="${r1(X(temps[iMin]))}" cy="${r1(Y(pMin))}" r="5"/>
+<text x="${g}" y="${H - 8}">${esc(jour(points[0]))}</text><text x="${L - d}" y="${H - 8}" text-anchor="end">${esc(jour(dernier))}</text>
+</svg>
+<figcaption>Prix le plus bas : <strong>${euros(pMin)}</strong> le ${esc(new Date(`${points[iMin].date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }))}. Aujourd'hui : <strong>${euros(dernier.prix)}</strong>.</figcaption>
+</figure>`;
+}
+
+// Tableau « ce produit contre ses alternatives » : note, prix, critères et caractéristiques
+function comparaison(r, produit, proches, catalogue, ficheDe, categorie) {
+  const colonnes = [{ r, p: produit, ici: true }, ...proches.map((x) => ({ r: x, p: catalogue.find((c) => c.id === x.id) }))];
+  const entete = colonnes.map((c) => `<th scope="col"${c.ici ? ' class="ici"' : ''}>${c.ici ? `<span class="ce-produit">Ce produit</span>${esc(c.r.nom)}` : `<a href="${ficheDe(c.r.id)}">${esc(c.r.nom)}</a>`}</th>`).join('');
+  const ligne = (titre, cellule) => `<tr><th scope="row">${titre}</th>${colonnes.map((c) => `<td${c.ici ? ' class="ici"' : ''}>${cellule(c)}</td>`).join('')}</tr>`;
+  const lignes = [
+    ligne('Note', (c) => (c.r.complete ? noteCarree(c.r.noteGlobale, 'petite') : '–')),
+    ligne('Meilleur prix', (c) => (c.r.meilleureOffre ? `<strong>${euros(c.r.meilleureOffre.prixTotal)}</strong><br><small>chez ${esc(c.r.meilleureOffre.boutique)}</small>` : '–')),
+    ...Object.keys(r.criteres).map((k) => ligne(NOMS_CRITERES[k], (c) => pastille(c.r.criteres[k]?.note ?? null))),
+  ];
+  // Caractéristiques : une ligne dès qu'au moins un des produits la renseigne
+  {
+    const specs = colonnes.map((c) => lignesCaracteristiques(categorie, c.p?.specs));
+    specs[0].forEach(([titre], i) => {
+      if (specs.some((s) => s[i][1])) lignes.push(ligne(esc(titre), (c) => esc(specs[colonnes.indexOf(c)][i][1] ?? '–')));
+    });
+  }
+  return `<div class="defilant"><table class="comparaison"><thead><tr><th></th>${entete}</tr></thead><tbody>${lignes.join('')}</tbody></table></div>`;
+}
+
+// Petite carte d'un produit similaire
+function carteAlternative(x, produit, ficheDe, reference) {
+  const o = x.meilleureOffre;
+  const ecart = reference?.complete ? Math.round((x.noteGlobale - reference.noteGlobale) * 10) / 10 : null;
+  return `<li class="alternative">
+  <div class="alternative-haut">${photo(produit?.image, x.nom, 'petite')}${noteCarree(x.noteGlobale, 'petite')}</div>
+  <h3><a href="${ficheDe(x.id)}">${esc(x.nom)}</a></h3>
+  <p><small class="niveau-titre ${niveau(x.noteGlobale)}">${esc(niveauDe(x.noteGlobale).titre)}</small>${ecart ? ` · ${ecart > 0 ? `${nombre(ecart)} point${Math.abs(ecart) >= 2 ? 's' : ''} de plus` : `${nombre(-ecart)} point${Math.abs(ecart) >= 2 ? 's' : ''} de moins`}` : ecart === 0 ? ' · même note' : ''}</p>
+  ${o ? `<p class="alternative-prix"><strong>${euros(o.prixTotal)}</strong> chez ${esc(o.boutique)}</p>` : ''}
+  <div class="actions">${boutonOffre(o)}</div>
+</li>`;
+}
+
+function pageFiche(produit, notes, ficheDe, categorie, { proches = [], catalogue = [], points = null, demo = true } = {}) {
+  const p = notes.polyvalent;
+  const ecran = Boolean(notes.jeu); // les écrans ont une note par usage
+  const lignesSpecs = lignesCaracteristiques(categorie.id, produit.specs).filter(([, v]) => v);
+
+  const valeur = (r) => (r.complete ? noteCarree(r.noteGlobale, 'petite') : '<span class="pastille vide">Données insuffisantes</span>');
+  const n = p.complete ? niveauDe(p.noteGlobale) : null;
+  const notesUsages = !ecran ? '' : Object.entries(USAGES).map(([u, def]) => `<li><a href="${def.fichier}">${esc(def.court)}</a>${valeur(notes[u])}</li>`).join('');
 
   const criteres = Object.entries(p.criteres).map(([k, c]) => `<section class="critere">
   <div class="critere-haut"><h3>${NOMS_CRITERES[k]}</h3>${pastille(c.note)}</div>
+  ${c.note === null ? '' : `<span class="barre large-barre"><span class="${niveau(c.note)}" style="width:${Math.round(c.note * 10)}%"></span></span>`}
   <ul>${c.details.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
 </section>`).join('');
 
@@ -235,18 +419,31 @@ function pageFiche(produit, notes, ficheDe, categorie) {
 ${photo(produit.image, produit.nom, 'grande')}
 <h1>${esc(produit.nom)}</h1>
 </div>
-<ul class="notes-usages">${notesUsages}</ul>
+${n ? `<div class="verdict">${noteCarree(p.noteGlobale)}<div><strong class="niveau-titre ${n.id}">${esc(n.titre)}</strong><span>${esc(n.phrase)}${ecran ? ' Note pour un usage polyvalent.' : ''}</span></div></div>` : ''}
+${ecran ? `<ul class="notes-usages">${notesUsages}</ul>` : ''}
 ${p.complete ? `<p class="confiance">Confiance dans la note : ${esc(p.confiance)}.</p>` : `<p class="confiance">Note globale non calculée : ${p.criteresManquants.length + p.criteresPartiels.length} critère(s) incomplet(s).</p>`}
 
-<h2>Où l'acheter</h2>
+<h2>Avantages et inconvénients</h2>
+${pourEtContre(p.criteres)}
+
+<h2>Offres des marchands</h2>
 ${tableauOffres(produit.offres)}
 
-<h2>Le détail de la note</h2>
+<h2>Historique des prix</h2>
+${historiquePrix(points, demo)}
+
+<h2>Analyse détaillée de la note</h2>
 <p>${ecran ? 'Notes calculées pour un usage polyvalent. ' : ''}<a href="methode.html">Comment sont-elles calculées ?</a></p>
 ${criteres}
-${lignesSpecs.length ? `
+${proches.length ? `
+<h2>Comparaison avec les produits similaires</h2>
+<p class="intro">Les produits de la même catégorie au prix le plus proche${ecran ? ' et à la taille la plus proche' : produit.specs?.type ? ', du même type en priorité' : ''}.</p>
+${comparaison(p, produit, proches, catalogue, ficheDe, categorie.id)}
+
+<h2>Alternatives</h2>
+<ul class="alternatives">${proches.map((x) => carteAlternative(x, catalogue.find((c) => c.id === x.id), ficheDe, p)).join('')}</ul>` : `${lignesSpecs.length ? `
 <h2>Caractéristiques</h2>
-<table class="specs"><tbody>${lignesSpecs.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}`;
+<table class="specs"><tbody>${lignesSpecs.map(([k, v]) => `<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}`}`;
 }
 
 function pageMethode(moteur) {
@@ -257,6 +454,7 @@ function pageMethode(moteur) {
     `<tr><th>${NOMS_CRITERES[k]}</th><td>${pourcent(moteur.POIDS_GENERIQUE[k])}</td></tr>`).join('');
   return `<h1>Comment nous notons</h1>
 <p>Chaque produit reçoit une note sur 10, calculée automatiquement. Il n'est comparé qu'aux produits de sa catégorie : un casque avec des casques, un aspirateur avec des aspirateurs.</p>
+${legendeNiveaux()}
 
 <h2>Tous les produits : 4 critères</h2>
 <dl class="definitions">
@@ -295,8 +493,9 @@ function pageExtension() {
 <h2>Comment ça marche</h2>
 <ol>
   <li>Vous êtes sur la page d'un produit dans une boutique suivie.</li>
-  <li>Une petite bulle apparaît en bas à droite avec sa note sur 10.</li>
-  <li>Un clic sur la bulle ouvre l'extension : les prix de ce produit dans les autres boutiques et les produits mieux notés de la même catégorie.</li>
+  <li>Un badge apparaît sur la photo du produit avec sa note sur 10.</li>
+  <li>Un clic sur le badge ouvre l'extension : la note, les meilleurs prix chez les autres marchands et les produits similaires.</li>
+  <li>Le bouton « Voir l'analyse complète » ouvre la fiche du produit sur ce site : détail de la note, avantages et inconvénients, comparaison, historique des prix et alternatives.</li>
 </ol>
 <p>Sur les autres sites, rien n'apparaît : un clic sur l'icône de l'extension affiche les produits les mieux notés, par catégorie. L'extension ne suit pas votre navigation et n'enregistre rien. <a href="confidentialite.html">Politique de confidentialité</a></p>`;
 }
@@ -329,7 +528,24 @@ function pageMentions() {
 
 // ---------- Assemblage ----------
 
-function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], maintenant = new Date(), demo = true }) {
+// Nom de la page de chaque produit (unique). L'extension s'en sert aussi pour le bouton « Voir l'analyse complète ».
+function fichesDuCatalogue(catalogue, moteur) {
+  const fiches = new Map();
+  const prises = new Set();
+  for (const p of catalogue) {
+    const prefixe = moteur.categorieDe(p) === 'ecran' ? 'ecran' : 'produit';
+    const base = slug(p.nom) || slug(p.id);
+    let fichier = `${prefixe}-${base}.html`;
+    for (let i = 2; prises.has(fichier); i++) fichier = `${prefixe}-${base}-${i}.html`;
+    prises.add(fichier);
+    fiches.set(p.id, fichier);
+  }
+  return fiches;
+}
+
+function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], historique = null, maintenant = new Date(), demo = true }) {
+  NIVEAUX_NOTE = moteur.NIVEAUX;
+  caracteristiquesCategorie = moteur.caracteristiquesDe;
   const usages = Object.keys(USAGES);
   const ecrans = catalogue.filter((p) => moteur.categorieDe(p) === 'ecran');
   // Les classements gardent la photo de chaque produit (venue du flux de la boutique)
@@ -347,17 +563,7 @@ function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], ma
   }));
   const categorieDe = (p) => categories.find((c) => c.id === moteur.categorieDe(p));
 
-  // Une fiche par produit, au nom unique
-  const fiches = new Map();
-  const prises = new Set();
-  for (const p of catalogue) {
-    const prefixe = moteur.categorieDe(p) === 'ecran' ? 'ecran' : 'produit';
-    const base = slug(p.nom) || slug(p.id);
-    let fichier = `${prefixe}-${base}.html`;
-    for (let i = 2; prises.has(fichier); i++) fichier = `${prefixe}-${base}-${i}.html`;
-    prises.add(fichier);
-    fiches.set(p.id, fichier);
-  }
+  const fiches = fichesDuCatalogue(catalogue, moteur);
   const ficheDe = (id) => fiches.get(id);
 
   // Écrans : un classement par taille présente
@@ -375,17 +581,28 @@ function construireSite({ catalogue, revendeurs, moteur, articlesMoment = [], ma
   };
   const vide = 'Pas encore assez de données pour établir ce classement.';
 
-  // Accueil : les 3 mieux notés de chaque catégorie
-  const sections = categories.map((c) => `<section>
-<h2>${esc(c.nom)}</h2>
+  // Accueil : accroche, articles du moment, puis les 3 mieux notés de chaque catégorie
+  const sections = categories.map((c) => `<section class="categorie-accueil">
+<div class="categorie-titre"><h2>${esc(c.nom)}</h2><a class="voir-tout" href="${c.fichier}">Tout le classement ${esc(c.nom)} ›</a></div>
 ${classement(c.resultats, ficheDe, vide, 3, false)}
-<p class="voir-tout"><a href="${c.fichier}">Tout le classement ${esc(c.nom)} ›</a></p>
 </section>`).join('');
+  // Le produit mis en avant : la meilleure note parmi les premiers de chaque catégorie
+  let vedette = null;
+  for (const c of categories) {
+    const premier = c.resultats.find((r) => r.complete);
+    if (premier && (!vedette || premier.noteGlobale > vedette.r.noteGlobale)) vedette = { r: premier, c };
+  }
+  const boutiques = new Set(catalogue.flatMap((p) => (p.offres || []).map((o) => o.boutique)));
   ajouter('index.html', `${NOM_SITE} : les meilleurs produits notés sur 10`,
     'Les produits les mieux notés sur 10 par catégorie, avec le meilleur prix livraison comprise.',
-    `<h1>Les meilleurs produits, notés sur 10</h1>
+    `${accroche({
+      vedette: vedette && carteVedette(vedette.r, catalogue.find((p) => p.id === vedette.r.id), vedette.c, ficheDe),
+      categories, nbProduits: catalogue.length, nbBoutiques: boutiques.size,
+    })}
 ${blocMoment(articlesMoment)}
+<h2 class="titre-section">Les mieux notés, par catégorie</h2>
 <p class="intro">Chaque produit est noté sur 10 selon le prix, les avis, la livraison et la fiabilité, et comparé seulement aux produits de sa catégorie.</p>
+${legendeNiveaux()}
 ${sections || `<p>${vide}</p>`}`);
 
   if (ecrans.length) {
@@ -426,7 +643,11 @@ ${classement(c.resultats, ficheDe, vide)}`);
     const resume = n.complete ? `noté ${nombre(n.noteGlobale)}/10` : 'note en cours de calcul';
     ajouter(ficheDe(p.id), `${p.nom} : avis, note et meilleur prix`,
       `${p.nom} ${resume} : détail de la note, avis des acheteurs et comparaison des prix livraison comprise.`,
-      pageFiche(p, notes, ficheDe, c));
+      pageFiche(p, notes, ficheDe, c, {
+        proches: moteur.similaires(p.id, c.id === 'ecran' ? resultats.polyvalent : c.resultats, catalogue, 3),
+        catalogue, demo,
+        points: historique?.produits?.[String(p.ean || p.id)] ?? null,
+      }));
   }
 
   ajouter('methode.html', 'Méthode de notation', 'Comment les produits sont notés sur 10, d\'où viennent les données et comment fonctionnent les liens affiliés.', pageMethode(moteur));
@@ -437,5 +658,5 @@ ${classement(c.resultats, ficheDe, vide)}`);
   return fichiers;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { construireSite, slug };
-else globalThis.ConstruireSite = { construireSite, slug };
+if (typeof module !== 'undefined' && module.exports) module.exports = { construireSite, fichesDuCatalogue, slug };
+else globalThis.ConstruireSite = { construireSite, fichesDuCatalogue, slug };

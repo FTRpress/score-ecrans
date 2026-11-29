@@ -100,7 +100,7 @@ Résultat de chaque écran :
 
 Réglages dans le dossier `donnees/` :
 - `sources.json` : un programme par boutique. L'adresse du flux (qui contient la clé Awin) va dans un **Secret GitHub** du nom indiqué, jamais dans ce fichier. `vendeur` reste `null` tant qu'un vrai flux n'a pas été vérifié : le flux est alors ignoré.
-- `produits.json` : les produits suivis (nom, catégorie) ; pour les écrans, aussi leurs caractéristiques vérifiées.
+- `produits.json` : les produits suivis (nom, catégorie) et leurs caractéristiques vérifiées (`specs`). Pour les écrans, elles servent à la note ; pour les autres catégories (électroménager, mobilier et literie, bricolage et jardin, équipement sportif, informatique…), elles servent seulement au tableau « Comparaison avec les produits similaires » et ne changent pas la note. La liste des clés reconnues par catégorie est dans le champ `_aide` du fichier et dans `CARACTERISTIQUES` de `moteur-score.js`.
 - `avis.json`, `revendeurs.json` : uniquement des sources autorisées, avec `source`.
 - `moment.json` : les articles du moment, affichés en premier sur l'accueil (nom, phrase courte, et le code-barres de chaque version). Sans code-barres ou sans offre en stock, l'article s'affiche avec « prix bientôt comparés ».
 

@@ -25,7 +25,7 @@ const mieux = classer(donnees.catalogue, donnees.revendeurs, 'jeu', 'ecran').fil
 verifier('écran reconnu : nombre de mieux notés', c?.mieuxNotes, mieux);
 
 // Pas de prix dans la bulle : seulement la note
-verifier('aucun prix transmis à la bulle', Object.keys(c).sort(), ['categorie', 'confiance', 'criteres', 'mieuxNotes', 'nom', 'nomCategorie', 'note', 'usage']);
+verifier('aucun prix transmis à la bulle', Object.keys(c).sort(), ['categorie', 'confiance', 'criteres', 'id', 'mieuxNotes', 'nom', 'nomCategorie', 'note', 'usage']);
 
 // Usage inconnu ou absent : polyvalent
 verifier('usage absent → polyvalent', noterPage(['2000000000022'], donnees, undefined, outils)?.usage, 'polyvalent');
@@ -53,7 +53,7 @@ verifier('casque : même note quel que soit l\'usage', noterPage(['2000000001043
 verifier('casque : mieux notés de sa catégorie seulement', casque?.mieuxNotes, 0);
 verifier('casque vendu par une seule boutique : pas de note', noterPage(['2000000001050'], donnees, 'polyvalent', outils), null);
 const aspi = noterPage(['2000000001029'], donnees, 'polyvalent', outils);
-verifier('aspirateur H : 1 aspirateur mieux noté', aspi?.mieuxNotes, 1);
+verifier('aspirateur H : 2 aspirateurs mieux notés (G et L)', aspi?.mieuxNotes, 2);
 
 // Classement par catégorie
 const audio = classer(donnees.catalogue, donnees.revendeurs, 'polyvalent', 'audio');

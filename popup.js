@@ -5,9 +5,10 @@
 // Produit reconnu : ses prix dans toutes les boutiques. Sinon : les mieux notés, par catégorie.
 (() => {
   const NOMBRE_AFFICHE = 3;
-  const NOMBRE_MIEUX_NOTES = 2;
+  const NOMBRE_SIMILAIRES = 3;
+  const URL_SITE = 'https://ftrpress.github.io/score-ecrans/';
   // Fichier publié chaque jour par le bot. Vide, ou site injoignable : données d'exemple intégrées.
-  const URL_DONNEES = 'https://ftrpress.github.io/score-ecrans/donnees.json';
+  const URL_DONNEES = `${URL_SITE}donnees.json`;
   // Les données d'exemple n'ont pas de lien : on ouvre une page d'exemple (jamais avec de vraies données).
   const LIEN_DEMO = 'https://example.com/';
   const NOMS = { prix: 'Prix', avis: 'Avis', qualite: 'Qualité', livraison: 'Livraison', fiabilite: 'Fiabilité' };
@@ -31,7 +32,7 @@
   // Nombres à la française : 6,4 et 1 299,90
   const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
   const euros = (n) => `${n.toLocaleString('fr-FR', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })} €`;
-  const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
+  const niveau = (note) => MoteurScore.niveauNote(note).id;
 
   // textContent (jamais innerHTML) : un nom venant d'un flux ne peut pas injecter de code.
   function element(balise, texte, classe) {
@@ -80,6 +81,12 @@
     const haut = element('div', undefined, 'produit-haut');
     haut.append(blocNom(resultat.nom), pastille(resultat.complete ? resultat.noteGlobale : null));
     fiche.append(haut);
+    if (resultat.complete) {
+      const n = MoteurScore.niveauNote(resultat.noteGlobale);
+      const verdict = element('p', undefined, `verdict niveau-${n.id}`);
+      verdict.append(element('strong', n.titre), ` ${n.phrase}`);
+      fiche.append(verdict);
+    }
     if (resultat.complete) fiche.append(detailNote(resultat));
     else fiche.append(element('p', 'Pas assez de données pour le noter.', 'discret'));
     fragment.append(fiche);
@@ -91,7 +98,7 @@
       .map((o) => ({ ...o, total: Number.isFinite(o.livraison?.prix) ? o.prix + o.livraison.prix : null }))
       .sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity));
 
-    fragment.append(element('h2', 'Où l\'acheter'));
+    fragment.append(element('h2', 'Meilleurs prix, par marchand'));
     if (!offres.length) {
       fragment.append(element('p', 'Aucune offre suivie pour le moment.', 'discret'));
     } else {
@@ -102,15 +109,25 @@
       fragment.append(liste);
     }
 
-    // Les produits de la même catégorie mieux notés que celui-ci (s'il a une note)
-    if (resultat.complete) {
-      const mieux = resultats.filter((r) => r.complete && r.noteGlobale > resultat.noteGlobale).slice(0, NOMBRE_MIEUX_NOTES);
-      if (mieux.length) {
-        fragment.append(element('h2', 'Mieux notés'));
-        fragment.append(listeEcrans(mieux));
-      }
+    // Produits similaires : même catégorie, prix proche
+    const proches = MoteurScore.similaires(resultat.id, resultats, donnees.catalogue, NOMBRE_SIMILAIRES);
+    if (proches.length) {
+      fragment.append(element('h2', 'Produits similaires'));
+      fragment.append(listeEcrans(proches));
     }
+
+    // Pour aller plus loin : la fiche complète sur le site
+    const analyse = element('button', 'Voir l\'analyse complète', 'analyse');
+    analyse.type = 'button';
+    analyse.addEventListener('click', () => ouvrir(adresseFiche(resultat.id)));
+    fragment.append(analyse);
     return fragment;
+  }
+
+  // Page du produit sur le site (même nom que celui donné par le site)
+  function adresseFiche(id) {
+    const fichier = ConstruireSite.fichesDuCatalogue(donnees.catalogue, MoteurScore).get(id);
+    return fichier ? URL_SITE + fichier : URL_SITE;
   }
 
   function ligneOffre(o, meilleur) {

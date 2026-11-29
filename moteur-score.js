@@ -44,8 +44,36 @@ const CATEGORIES = {
   'jeu-video': 'Jeux vidéo',
   console: 'Consoles',
   electromenager: 'Électroménager',
+  mobilier: 'Mobilier et literie',
+  bricolage: 'Bricolage et jardin',
+  sport: 'Équipement sportif',
   maison: 'Maison',
 };
+
+// Caractéristiques comparées sur le site, par catégorie : [clé dans `specs`, nom affiché, unité].
+// Elles ne changent pas la note (sauf pour les écrans) : elles servent à comparer des produits proches.
+// Les écrans ont leur propre liste (taille, dalle…), utilisée aussi pour la note qualité.
+const CARACTERISTIQUES = {
+  electromenager: [['marque', 'Marque'], ['type', 'Type'], ['puissanceW', 'Puissance', 'W'], ['capaciteL', 'Capacité', 'L'],
+    ['autonomieMin', 'Autonomie', 'min'], ['classeEnergie', 'Classe énergétique'], ['bruitDb', 'Niveau sonore', 'dB'],
+    ['dimensionsCm', 'Dimensions', 'cm'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  mobilier: [['marque', 'Marque'], ['type', 'Type'], ['matiere', 'Matière'], ['dimensionsCm', 'Dimensions', 'cm'],
+    ['fermete', 'Fermeté'], ['epaisseurCm', 'Épaisseur', 'cm'], ['couleur', 'Couleur'], ['poidsKg', 'Poids', 'kg'],
+    ['montage', 'Montage à faire'], ['garantieAns', 'Garantie', 'an']],
+  bricolage: [['marque', 'Marque'], ['type', 'Type'], ['alimentation', 'Alimentation'], ['tensionV', 'Tension', 'V'],
+    ['puissanceW', 'Puissance', 'W'], ['batterieAh', 'Batterie', 'Ah'], ['autonomieMin', 'Autonomie', 'min'],
+    ['accessoires', 'Fourni avec'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  sport: [['marque', 'Marque'], ['type', 'Type'], ['niveau', 'Niveau'], ['resistance', 'Résistance'], ['programmes', 'Programmes'],
+    ['poidsMaxKg', 'Poids maximal de l\'utilisateur', 'kg'], ['dimensionsCm', 'Dimensions', 'cm'], ['poidsKg', 'Poids', 'kg'],
+    ['garantieAns', 'Garantie', 'an']],
+  informatique: [['marque', 'Marque'], ['type', 'Type'], ['processeur', 'Processeur'], ['memoireGo', 'Mémoire vive', 'Go'],
+    ['stockageGo', 'Stockage', 'Go'], ['ecranPouces', 'Écran', 'pouces'], ['autonomieH', 'Autonomie', 'h'], ['systeme', 'Système'],
+    ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+};
+// Toutes les autres catégories (audio, jeux vidéo…)
+const CARACTERISTIQUES_COMMUNES = [['marque', 'Marque'], ['type', 'Type'], ['couleur', 'Couleur'], ['dimensionsCm', 'Dimensions', 'cm'],
+  ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']];
+const caracteristiquesDe = (categorie) => CARACTERISTIQUES[categorie] ?? CARACTERISTIQUES_COMMUNES;
 const CATEGORIE_DEFAUT = 'ecran'; // les premières fiches (écrans) n'indiquaient pas de catégorie
 const categorieDe = (produit) => (typeof produit?.categorie === 'string' && produit.categorie.trim()) || CATEGORIE_DEFAUT;
 const nomCategorie = (id) => CATEGORIES[id] ?? id;
@@ -75,6 +103,15 @@ const NOTE_DALLE = { OLED: 10, IPS: 8, VA: 6.5, TN: 4 };
 const NOTE_GARANTIE = { 1: 4, 2: 6, 3: 9, 5: 10 };
 const FACTEUR_RESOLUTION = { FHD: 1, QHD: 1.5, '4K': 2.2 };
 const FACTEUR_DALLE = { TN: 0.9, VA: 1.0, IPS: 1.1, OLED: 2.0 };
+
+// Les trois niveaux de notation, affichés partout avec la même couleur (vert, orange, rouge).
+// bulle.js reprend les mêmes seuils (elle ne charge pas ce fichier).
+const NIVEAUX = [
+  { id: 'bon', min: 8, titre: 'Excellent produit', phrase: 'Très bon choix face aux alternatives.' },
+  { id: 'moyen', min: 6, titre: 'Bon produit', phrase: 'Intéressant, mais il existe mieux.' },
+  { id: 'faible', min: 0, titre: 'Pas le meilleur choix', phrase: 'Des alternatives plus intéressantes existent.' },
+];
+const niveauNote = (note) => NIVEAUX.find((n) => note >= n.min) ?? NIVEAUX[NIVEAUX.length - 1];
 
 const NOTE_MIN_REVENDEUR = 3.5; // en dessous, l'offre n'est retenue que s'il n'y en a pas d'autre
 
@@ -487,6 +524,33 @@ function classer(catalogue, revendeurs, usage = 'polyvalent', categorie = null) 
   ];
 }
 
+// Produits similaires : même catégorie, notés, au prix le plus proche (et, pour les écrans, à la taille la plus proche).
+// `resultats` vient de classer(). Renvoie les `nombre` plus proches, du mieux noté au moins bien noté.
+function similaires(id, resultats, catalogue, nombre = 3) {
+  const ref = resultats.find((r) => r.id === id);
+  if (!ref) return [];
+  const specs = (rid) => catalogue.find((p) => p.id === rid)?.specs || {};
+  const prixRef = ref.meilleureOffre?.prixTotal;
+  const tailleRef = specs(id).taille;
+  const typeRef = typeof specs(id).type === 'string' ? normaliser(specs(id).type) : null;
+  const distance = (r) => {
+    const prix = r.meilleureOffre?.prixTotal;
+    let d = estPositif(prixRef) && estPositif(prix) ? Math.abs(Math.log(prix / prixRef)) : 1;
+    const s = specs(r.id);
+    if (estPositif(tailleRef) && estPositif(s.taille)) d += Math.abs(s.taille - tailleRef) / 8;
+    // Même catégorie mais autre type (un matelas et une chaise) : bien moins proche
+    if (typeRef && typeof s.type === 'string' && normaliser(s.type) !== typeRef) d += 3;
+    return d;
+  };
+  return resultats
+    .filter((r) => r.id !== id && r.complete && r.categorie === ref.categorie)
+    .map((r) => ({ r, d: distance(r) }))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, nombre)
+    .map((x) => x.r)
+    .sort((a, b) => b.noteGlobale - a.noteGlobale);
+}
+
 // Catégories présentes dans un catalogue, écrans d'abord, puis par ordre alphabétique du nom affiché
 function categoriesDu(catalogue) {
   const ids = [...new Set(catalogue.map(categorieDe))];
@@ -494,7 +558,7 @@ function categoriesDu(catalogue) {
 }
 
 // Node.js : require(). Extension Chrome (script classique) : globalThis.MoteurScore.
-const API = { evaluer, classer, meilleureOffre, categorieDe, nomCategorie, categoriesDu, avecQualite,
-  CATEGORIES, POIDS_PAR_USAGE, POIDS_GENERIQUE, LEXIQUE };
+const API = { evaluer, classer, similaires, meilleureOffre, categorieDe, nomCategorie, categoriesDu, avecQualite,
+  niveauNote, NIVEAUX, CATEGORIES, caracteristiquesDe, POIDS_PAR_USAGE, POIDS_GENERIQUE, LEXIQUE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else globalThis.MoteurScore = API;

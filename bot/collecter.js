@@ -19,6 +19,19 @@ const moteur = require('../moteur-score');
 const exemple = require('../donnees-exemple');
 const { construireSite } = require('../site/construire-site');
 const { preparer } = require('./preparer');
+const { mettreAJourHistorique } = require('./historique');
+
+// Notre propre site : l'historique des prix publié la veille
+const URL_HISTORIQUE = 'https://ftrpress.github.io/score-ecrans/historique.json';
+
+// Absent (première fois) : historique vide. Autre problème : on arrête tout, pour ne pas effacer l'historique
+// (le site garde alors la version de la veille, et le bot réessaie le lendemain).
+async function lireHistorique() {
+  const reponse = await fetch(URL_HISTORIQUE, { cache: 'no-store', signal: AbortSignal.timeout(60 * 1000), headers: { 'User-Agent': 'compara-bot' } });
+  if (reponse.status === 404) { console.log('Historique des prix : aucun, on commence aujourd\'hui.'); return null; }
+  if (!reponse.ok) throw new Error(`historique des prix illisible (réponse ${reponse.status})`);
+  return reponse.json();
+}
 
 const TAILLE_MAX = 300 * 1024 * 1024; // 300 Mo : au-delà, filtrer le flux (catégories, colonnes) côté Awin
 const DELAI_MAX_MS = 5 * 60 * 1000;
@@ -72,8 +85,12 @@ async function principal() {
   }
 
   const maintenant = new Date();
+  // Historique des prix : seulement avec de vrais prix (jamais en démonstration)
+  const historique = resultat.demo ? null
+    : mettreAJourHistorique(await lireHistorique(), resultat.catalogue, resultat.revendeurs, moteur, maintenant);
   const fichiers = construireSite({ catalogue: resultat.catalogue, revendeurs: resultat.revendeurs, moteur,
-    articlesMoment: resultat.articlesMoment, maintenant, demo: resultat.demo });
+    articlesMoment: resultat.articlesMoment, historique, maintenant, demo: resultat.demo });
+  if (historique) fichiers['historique.json'] = JSON.stringify(historique);
   fichiers['donnees.json'] = JSON.stringify({
     version: 1, genereLe: maintenant.toISOString(), demo: resultat.demo,
     catalogue: resultat.catalogue, revendeurs: resultat.revendeurs,

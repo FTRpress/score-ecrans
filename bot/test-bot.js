@@ -89,5 +89,45 @@ const sitePhotos = construireSite({ catalogue: r.catalogue, revendeurs: r.revend
 verifier('photo : affichée sur l\'accueil', sitePhotos['index.html'].includes('<img class="photo grande" src="https://exemple.test/jeu.jpg"'), true);
 verifier('photo : cadre vide sur la fiche sans photo', Object.entries(sitePhotos).some(([f, h]) => f.startsWith('ecran-') && h.includes('sans-photo')), true);
 
+// 10. Historique des prix : un point par jour, le même jour remplacé, les données abîmées ignorées
+const { mettreAJourHistorique } = require('./historique');
+const unProduit = [exemple.catalogue[1]]; // Modèle B, meilleure offre 239 €
+let h = mettreAJourHistorique(null, unProduit, exemple.revendeurs, moteur, new Date('2026-11-27T06:00:00Z'));
+verifier('historique : premier point', h.produits[unProduit[0].ean], [{ date: '2026-11-27', prix: 239 }]);
+h = mettreAJourHistorique(h, unProduit, exemple.revendeurs, moteur, new Date('2026-11-28T06:00:00Z'));
+h = mettreAJourHistorique(h, unProduit, exemple.revendeurs, moteur, new Date('2026-11-28T18:00:00Z'));
+verifier('historique : un point par jour', h.produits[unProduit[0].ean].map((p) => p.date), ['2026-11-27', '2026-11-28']);
+const abime = { produits: { x: [{ date: 'hier', prix: 10 }, { date: '2026-11-20', prix: -3 }], y: 'rien' } };
+verifier('historique : données abîmées ignorées', Object.keys(mettreAJourHistorique(abime, [], {}, moteur, new Date('2026-11-28T06:00:00Z')).produits), []);
+const vieux = { produits: { z: [{ date: '2025-01-01', prix: 99 }] } };
+verifier('historique : vieux points oubliés', mettreAJourHistorique(vieux, [], {}, moteur, new Date('2026-11-28T06:00:00Z')).produits.z, undefined);
+
+// 11. Fiche complète : avantages et inconvénients, comparaison, alternatives, historique
+const resEcrans = moteur.classer(exemple.catalogue, exemple.revendeurs, 'polyvalent', 'ecran');
+const proches = moteur.similaires('B', resEcrans, exemple.catalogue, 3);
+verifier('similaires : 3 écrans, sans le produit lui-même', proches.length === 3 && !proches.some((r) => r.id === 'B'), true);
+verifier('similaires : du mieux au moins bien noté', proches.every((r, i) => !i || proches[i - 1].noteGlobale >= r.noteGlobale), true);
+const avecHistorique = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant, demo: false,
+  historique: { produits: { [exemple.catalogue[1].ean]: [{ date: '2026-11-26', prix: 249 }, { date: '2026-11-27', prix: 239 }] } } });
+const ficheB = avecHistorique['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
+verifier('fiche : avantages et inconvénients', ficheB.includes('Points forts') && ficheB.includes('Points faibles'), true);
+verifier('fiche : comparaison et alternatives', ficheB.includes('class="comparaison"') && ficheB.includes('class="alternatives"'), true);
+verifier('fiche : graphique de l\'historique', ficheB.includes('class="historique"') && ficheB.includes('Prix le plus bas'), true);
+const ficheSansHistorique = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant })['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
+verifier('fiche : pas d\'historique inventé', ficheSansHistorique.includes('class="historique"'), false);
+
+// 12. Caractéristiques comparées dans les autres catégories
+const siteDemo = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant });
+const matelas = siteDemo['produit-matelas-m-140-190-mousse-a-memoire-de-forme.html'];
+verifier('matelas : caractéristiques comparées', ['Fermeté', 'Épaisseur', '24 cm', '140 × 190 cm', '10 ans'].every((t) => matelas.includes(t)), true);
+const ordinateur = siteDemo['produit-ordinateur-portable-s-15-6-pouces-16-go-512-go.html'];
+verifier('ordinateur : mémoire et stockage', ['Mémoire vive', '16 Go', '512 Go', '15,6 pouces'].every((t) => ordinateur.includes(t)), true);
+verifier('perceuse : liste des accessoires', siteDemo['produit-perceuse-visseuse-o-18-v-2-batteries.html'].includes('2 batteries, chargeur, coffret'), true);
+// Même catégorie, autre type : passe après les produits du même type
+const typesMelanges = [...exemple.catalogue.filter((p) => p.categorie === 'mobilier'),
+  { ...exemple.catalogue.find((p) => p.id === 'N'), id: 'X', ean: '2000000001159', nom: 'Chaise X', specs: { type: 'Chaise' } }];
+const resMobilier = moteur.classer(typesMelanges, exemple.revendeurs, 'polyvalent', 'mobilier');
+verifier('similaires : le même type d\'abord', moteur.similaires('M', resMobilier, typesMelanges, 1).map((r) => r.id), ['N']);
+
 console.log(`\n${reussis} test(s) réussi(s), ${rates} échec(s).`);
 if (rates) throw new Error('Des tests ont échoué.');

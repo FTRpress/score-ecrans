@@ -1,8 +1,8 @@
 'use strict';
-// Bulle « note sur 10 » en bas à droite des pages produit (tous les produits suivis), sur les sites des boutiques suivies
-// (liste dans manifest.json). Elle lit seulement le code-barres déclaré par la page (lireCodesPage),
-// demande la note à l'extension, et n'affiche rien si le produit n'est pas dans le comparateur.
-// Rien n'est envoyé hors de l'ordinateur.
+// Badge « note sur 10 » posé sur la photo du produit (en bas à droite de l'écran si la photo n'est pas trouvée
+// ou n'est plus visible), sur les sites des boutiques suivies (liste dans manifest.json).
+// Il lit seulement le code-barres déclaré par la page (lireCodesPage), demande la note à l'extension,
+// et n'affiche rien si le produit n'est pas dans le comparateur. Rien n'est envoyé hors de l'ordinateur.
 (() => {
   if (window.top !== window) return; // pas dans les cadres intégrés à la page
 
@@ -14,9 +14,14 @@
   let etat = { adresse: null, essais: 0, fini: false };
   let fermeeSur = null; // adresse où l'utilisateur a masqué la bulle
   let hote = null;
+  let boite = null; // le badge, dans l'ombre de `hote`
+  let photo = null; // photo du produit sur laquelle le badge est posé
+  const TAILLE_MIN_PHOTO = 180; // px : en dessous, ce n'est pas la photo principale
+  const MARGE = 12;
 
   const nombre = (n) => n.toLocaleString('fr-FR', { maximumFractionDigits: 1 });
-  const niveau = (note) => (note >= 7 ? 'bon' : note >= 5 ? 'moyen' : 'faible');
+  // Mêmes seuils que NIVEAUX dans moteur-score.js
+  const niveau = (note) => (note >= 8 ? 'bon' : note >= 6 ? 'moyen' : 'faible');
 
   function element(balise, texte, classe) {
     const e = document.createElement(balise);
@@ -28,68 +33,132 @@
   function retirer() {
     hote?.remove();
     hote = null;
+    boite = null;
+    photo = null;
   }
+
+  // ---------- Photo du produit ----------
+
+  const surface = (img) => { const r = img.getBoundingClientRect(); return r.width * r.height; };
+  const chemin = (adresse) => { try { return new URL(adresse, location.href).pathname; } catch { return null; } };
+
+  // La photo annoncée par la page (balise og:image) si elle est affichée ;
+  // sinon la plus grande image visible du haut de la page. null si aucune ne convient.
+  function trouverPhoto() {
+    const grandes = [...document.images].filter((img) => {
+      const r = img.getBoundingClientRect();
+      return r.width >= TAILLE_MIN_PHOTO && r.height >= TAILLE_MIN_PHOTO && r.top + scrollY < 1600
+        && img.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false;
+    });
+    const annoncee = chemin(document.querySelector('meta[property="og:image"]')?.content ?? '');
+    return (annoncee && grandes.find((img) => chemin(img.currentSrc || img.src) === annoncee))
+      || grandes.sort((a, b) => surface(b) - surface(a))[0] || null;
+  }
+
+  // Badge en haut à gauche de la photo, tant qu'on la voit ; sinon dans le coin de l'écran.
+  function placer() {
+    if (!boite) return;
+    if (!photo?.isConnected) photo = trouverPhoto();
+    const r = photo?.getBoundingClientRect();
+    const visible = r && r.width >= TAILLE_MIN_PHOTO && r.bottom > 90 && r.top < innerHeight - 60;
+    boite.classList.toggle('sur-image', Boolean(visible));
+    if (visible) {
+      boite.style.top = `${Math.max(MARGE, r.top + MARGE)}px`;
+      boite.style.left = `${Math.max(MARGE, r.left + MARGE)}px`;
+    } else {
+      boite.style.top = '';
+      boite.style.left = '';
+    }
+  }
+
+  let placementPrevu = false;
+  const replacer = () => {
+    if (placementPrevu) return;
+    placementPrevu = true;
+    requestAnimationFrame(() => { placementPrevu = false; placer(); });
+  };
+  addEventListener('scroll', replacer, { passive: true, capture: true });
+  addEventListener('resize', replacer, { passive: true });
 
   // ---------- Affichage ----------
 
+  // Style des bulles de Chrome (Material Design 3, couleurs de Chrome)
   const STYLE = `
     :host { all: initial; }
     * { box-sizing: border-box; }
     .bulle { position: fixed; right: 20px; bottom: 20px; z-index: 2147483647; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
-      font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--texte);
-      --fond: #ffffff; --surface: #f7f7f7; --texte: #202020; --doux: #5f6870; --bord: #e3e7eb; --accent: #202020; --accent-texte: #fff;
-      --bon: #1d6b45; --bon-fond: #e7f2ec; --moyen: #845a0c; --moyen-fond: #f7eedb; --faible: #a12a20; --faible-fond: #f8e6e3; }
+      max-width: calc(100vw - 24px);
+      font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texte);
+      --fond: #ffffff; --surface: #f0f4f9; --texte: #1f1f1f; --doux: #444746; --contour: #c4c7c5; --accent: #0b57d0; --accent-texte: #ffffff;
+      --survol: rgb(31 31 31 / 0.08);
+      --bon: #146c2e; --bon-fond: #c4eed0; --moyen: #7a4f00; --moyen-fond: #ffdf99; --faible: #b3261e; --faible-fond: #f9dedc;
+      --ombre: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15); }
     @media (prefers-color-scheme: dark) {
-      .bulle { --fond: #1a1b1d; --surface: #232528; --texte: #f2f2f2; --doux: #a3abb2; --bord: #33363a; --accent: #f2f2f2; --accent-texte: #121314;
-        --bon: #7fd3a4; --bon-fond: #19301f; --moyen: #e9c27a; --moyen-fond: #33291a; --faible: #f2a097; --faible-fond: #3a201d; }
+      .bulle { --fond: #282a2c; --surface: #333537; --texte: #e3e3e3; --doux: #c4c7c5; --contour: #444746; --accent: #a8c7fa; --accent-texte: #062e6f;
+        --survol: rgb(227 227 227 / 0.08);
+        --bon: #6dd58c; --bon-fond: #0f5223; --moyen: #fdd663; --moyen-fond: #5c3f00; --faible: #f2b8b5; --faible-fond: #8c1d18; }
     }
+    /* Sur la photo : le badge en haut, le détail en dessous */
+    .bulle.sur-image { right: auto; bottom: auto; flex-direction: column-reverse; align-items: flex-start; }
     button { font: inherit; color: inherit; cursor: pointer; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-    .ligne { display: flex; align-items: center; gap: 4px; }
-    .pastille { display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--bord); border-radius: 999px;
-      background: var(--fond); box-shadow: 0 4px 16px rgb(0 0 0 / 0.18); }
-    .pastille:hover { border-color: var(--texte); }
-    .logo { width: 28px; height: 28px; flex: none; }
-    .logo-fond { fill: var(--accent); }
-    .logo-trait { fill: none; stroke: var(--accent-texte); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-    .note { padding: 2px 8px; border-radius: 8px; font-size: 16px; font-weight: 800; white-space: nowrap; }
-    .note small { font-size: 11px; font-weight: 600; opacity: 0.75; }
+    .ligne { display: flex; align-items: center; gap: 6px; }
+    .pastille { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px 0 10px; border: 0; border-radius: 16px;
+      background: var(--fond); box-shadow: var(--ombre); }
+    .pastille:hover { background: linear-gradient(var(--survol), var(--survol)), var(--fond); }
+    .logo { width: 26px; height: 26px; flex: none; }
+    .note { padding: 2px 8px; border-radius: 8px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+    .note small { font-size: 11px; font-weight: 500; opacity: 0.8; }
     .bon { background: var(--bon-fond); color: var(--bon); }
     .moyen { background: var(--moyen-fond); color: var(--moyen); }
     .faible { background: var(--faible-fond); color: var(--faible); }
-    .marque { display: flex; flex-direction: column; line-height: 1.15; text-align: left; }
-    .marque strong { font-size: 11px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; }
-    .marque small { font-size: 11px; color: var(--doux); }
-    .fermer { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 1px solid var(--bord); border-radius: 50%;
-      background: var(--fond); color: var(--doux); font-size: 16px; line-height: 1; box-shadow: 0 2px 8px rgb(0 0 0 / 0.12); }
-    .fermer:hover { color: var(--texte); }
-    .panneau { width: 280px; padding: 14px; border: 1px solid var(--bord); border-radius: 12px; background: var(--fond); box-shadow: 0 8px 28px rgb(0 0 0 / 0.2); }
+    .note.bon, .note.moyen, .note.faible { display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 38px; height: 36px; padding: 0 5px; border-radius: 8px; color: #ffffff; font-size: 15px; line-height: 1.05; }
+    .note.bon { background: #0d6b3c; }
+    .note.moyen { background: #a35c17; }
+    .note.faible { background: #c4222b; }
+    .note small { font-size: 9px; }
+    .marque { display: flex; flex-direction: column; line-height: 1.2; text-align: left; }
+    .marque strong { font-size: 13px; font-weight: 500; }
+    .marque small { font-size: 12px; color: var(--accent); font-weight: 500; }
+    .fermer { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%;
+      background: var(--fond); color: var(--doux); font-size: 18px; line-height: 1; box-shadow: var(--ombre); }
+    .fermer:hover { background: linear-gradient(var(--survol), var(--survol)), var(--fond); color: var(--texte); }
+    .panneau { width: 300px; padding: 16px; border-radius: 12px; background: var(--fond); box-shadow: var(--ombre); }
     .panneau[hidden] { display: none; }
-    .titre { margin: 0; font-weight: 700; }
-    .sous { margin: 2px 0 10px; font-size: 12px; color: var(--doux); }
+    .titre { margin: 0; font-size: 15px; font-weight: 500; }
+    .sous { margin: 2px 0 12px; font-size: 12px; color: var(--doux); }
     ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 12.5px; }
     li { display: grid; grid-template-columns: 64px 1fr 30px; align-items: center; gap: 8px; }
-    .barre { height: 6px; border-radius: 3px; background: var(--bord); overflow: hidden; }
-    .barre span { display: block; height: 100%; border-radius: 3px; background: currentColor; }
-    .valeur { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-    .mieux { margin: 10px 0 0; font-size: 12.5px; color: var(--doux); }
-    .comparer { width: 100%; margin-top: 10px; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-texte); font-weight: 600; letter-spacing: 0.01em; }
+    .barre { height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; }
+    .barre span { display: block; height: 100%; border-radius: 2px; background: currentColor; }
+    .valeur { text-align: right; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .mieux { margin: 12px 0 0; font-size: 12.5px; color: var(--doux); }
+    .comparer { display: block; margin: 14px 0 0 auto; height: 36px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--accent); color: var(--accent-texte); font-weight: 500; }
+    .comparer:hover { box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+    .analyse { display: block; margin: 10px 0 0; text-align: right; color: var(--accent); font-weight: 500; text-decoration: none; }
+    .analyse:hover { text-decoration: underline; }
     .aide { margin: 8px 0 0; font-size: 12px; color: var(--doux); }
     .aide[hidden] { display: none; }
   `;
 
+  // Logo : une loupe bleue avec une coche verte (même dessin que icones/logo.svg)
   function logo() {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('viewBox', '0 0 32 32');
+    svg.setAttribute('viewBox', '0 0 128 128');
     svg.setAttribute('class', 'logo');
     svg.setAttribute('aria-hidden', 'true');
-    const fond = document.createElementNS(ns, 'rect');
-    Object.entries({ width: 32, height: 32, rx: 8, class: 'logo-fond' }).forEach(([k, v]) => fond.setAttribute(k, v));
-    const traits = document.createElementNS(ns, 'path');
-    traits.setAttribute('d', 'M21.2 11.2A7 7 0 1 0 21.2 20.8');
-    traits.setAttribute('class', 'logo-trait');
-    svg.append(fond, traits);
+    const forme = (balise, attributs) => {
+      const e = document.createElementNS(ns, balise);
+      Object.entries(attributs).forEach(([k, v]) => e.setAttribute(k, v));
+      return e;
+    };
+    svg.append(
+      forme('path', { d: 'M82 82l28 28', stroke: '#0B57D0', 'stroke-width': 20, 'stroke-linecap': 'round' }),
+      forme('circle', { cx: 54, cy: 54, r: 38, fill: '#FFFFFF', stroke: '#1A73E8', 'stroke-width': 14 }),
+      forme('path', { d: 'M36 55l13 13 24-26', fill: 'none', stroke: '#188038', 'stroke-width': 11, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+    );
     return svg;
   }
 
@@ -129,6 +198,14 @@
     aide.hidden = true;
     comparer.addEventListener('click', async () => { aide.hidden = await ouvrirFenetre(); });
     div.append(comparer, aide);
+    // Fiche complète sur le site Compara (adresse fournie par l'extension, jamais par la page)
+    if (/^https:\/\/ftrpress\.github\.io\//.test(res.fiche ?? '')) {
+      const analyse = element('a', 'Voir l\'analyse complète ›', 'analyse');
+      analyse.href = res.fiche;
+      analyse.target = '_blank';
+      analyse.rel = 'noopener';
+      div.append(analyse);
+    }
     return div;
   }
 
@@ -181,6 +258,8 @@
     bulle.append(detail, ligne);
     ombre.append(style, bulle);
     document.documentElement.append(hote);
+    boite = bulle;
+    placer();
   }
 
   // ---------- Lecture de la page ----------
@@ -190,6 +269,7 @@
       etat = { adresse: location.href, essais: 0, fini: false };
       retirer();
     }
+    placer(); // la photo a pu changer (carrousel, chargement tardif)
     if (etat.fini || fermeeSur === location.href) return;
     etat.essais += 1;
     const codes = lireCodesPage();

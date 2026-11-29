@@ -24,6 +24,7 @@ function noterPage(codes, donnees, usage, outils) {
   const memeCategorie = resultats.filter((r) => r.categorie === produit.categorie);
 
   return {
+    id: produit.id,
     nom: produit.nom,
     note: produit.noteGlobale,
     categorie: produit.categorie,

@@ -114,9 +114,11 @@ const catalogue = [
     ] },
   },
 
-  // ----- Autres catégories : notés sur 4 critères (prix, avis, livraison, fiabilité), sans fiche technique -----
+  // ----- Autres catégories : notés sur 4 critères (prix, avis, livraison, fiabilité).
+  //       Leurs caractéristiques (specs) servent seulement à les comparer sur le site. -----
   {
     id: 'G', ean: '2000000001012', categorie: 'electromenager', nom: 'Aspirateur balai G — sans fil, 60 min',
+    specs: { marque: 'Marque fictive', type: 'Aspirateur balai', puissanceW: 230, capaciteL: 0.76, autonomieMin: 60, bruitDb: 80, poidsKg: 2.9, garantieAns: 2 },
     offres: [
       { boutique: 'Boutique A', prix: 299, livraison: { prix: 0, delaiJours: 2 } },
       { boutique: 'Boutique B', prix: 279, livraison: { prix: 0, delaiJours: 3 } },
@@ -132,6 +134,7 @@ const catalogue = [
   },
   {
     id: 'H', ean: '2000000001029', categorie: 'electromenager', nom: 'Aspirateur balai H — sans fil, 40 min',
+    specs: { marque: 'Marque fictive', type: 'Aspirateur balai', puissanceW: 150, capaciteL: 0.5, autonomieMin: 40, bruitDb: 84, poidsKg: 2.4, garantieAns: 2 },
     offres: [
       { boutique: 'Boutique A', prix: 149, livraison: { prix: 0, delaiJours: 2 } },
       { boutique: 'Boutique C', prix: 149, livraison: { prix: 5.99, delaiJours: 4 } },
@@ -179,6 +182,132 @@ const catalogue = [
     avis: { note: 4.1, nombre: 210, repartition: { 5: 120, 4: 50, 3: 20, 2: 8, 1: 12 }, textes: [
       'Bon son pour le prix.',
       'Le câble est un peu court.',
+    ] },
+  },
+  {
+    id: 'L', ean: '2000000001067', categorie: 'electromenager', nom: 'Aspirateur balai L — sans fil, 50 min',
+    specs: { marque: 'Marque fictive', type: 'Aspirateur balai', puissanceW: 180, capaciteL: 0.6, autonomieMin: 50, bruitDb: 78, poidsKg: 2.6, garantieAns: 3 },
+    offres: [
+      { boutique: 'Boutique A', prix: 219, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 229, livraison: { prix: 0, delaiJours: 3 } },
+    ],
+    avis: { note: 4.3, nombre: 870, repartition: { 5: 520, 4: 210, 3: 70, 2: 30, 1: 40 }, textes: [
+      'Silencieux et efficace sur les tapis.',
+      'Livraison rapide, rien à dire.',
+      'Fonctionne toujours parfaitement après un an.',
+    ] },
+  },
+
+  // Mobilier et literie
+  {
+    id: 'M', ean: '2000000001074', categorie: 'mobilier', nom: 'Matelas M — 140 × 190, mousse à mémoire de forme',
+    specs: { marque: 'Marque fictive', type: 'Matelas', matiere: 'mousse à mémoire de forme', dimensionsCm: '140 × 190', fermete: 'ferme', epaisseurCm: 24, poidsKg: 28, garantieAns: 10 },
+    offres: [
+      { boutique: 'Boutique A', prix: 449, livraison: { prix: 0, delaiJours: 5 } },
+      { boutique: 'Boutique C', prix: 479, livraison: { prix: 0, delaiJours: 4 } },
+    ],
+    avis: { note: 4.5, nombre: 1320, repartition: { 5: 900, 4: 270, 3: 80, 2: 30, 1: 40 }, textes: [
+      'Très confortable, je dors beaucoup mieux.',
+      'Livré roulé, bien emballé, il a vite repris sa forme.',
+      'Aucun souci après un an, toujours aussi ferme.',
+    ] },
+  },
+  {
+    id: 'N', ean: '2000000001081', categorie: 'mobilier', nom: 'Matelas N — 140 × 190, ressorts ensachés',
+    specs: { marque: 'Marque fictive', type: 'Matelas', matiere: 'ressorts ensachés', dimensionsCm: '140 × 190', fermete: 'équilibré', epaisseurCm: 22, poidsKg: 32, garantieAns: 5 },
+    offres: [
+      { boutique: 'Boutique B', prix: 399, livraison: { prix: 29, delaiJours: 8 } },
+      { boutique: 'Boutique C', prix: 419, livraison: { prix: 0, delaiJours: 6 } },
+    ],
+    avis: { note: 3.9, nombre: 410, repartition: { 5: 190, 4: 110, 3: 50, 2: 25, 1: 35 }, textes: [
+      'Bon accueil mais un peu chaud.',
+      'Livraison en retard d\'une semaine.',
+      'Un ressort se fait sentir après quelques mois, défectueux.',
+    ] },
+  },
+
+  // Bricolage et jardin
+  {
+    id: 'O', ean: '2000000001098', categorie: 'bricolage', nom: 'Perceuse-visseuse O — 18 V, 2 batteries',
+    specs: { marque: 'Marque fictive', type: 'Perceuse-visseuse', alimentation: 'batterie', tensionV: 18, batterieAh: 2, accessoires: ['2 batteries', 'chargeur', 'coffret'], poidsKg: 1.6, garantieAns: 3 },
+    offres: [
+      { boutique: 'Boutique A', prix: 129, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 139, livraison: { prix: 0, delaiJours: 3 } },
+    ],
+    avis: { note: 4.6, nombre: 960, repartition: { 5: 700, 4: 180, 3: 40, 2: 15, 1: 25 }, textes: [
+      'Puissante, perce le béton sans problème.',
+      'Colis reçu rapidement.',
+      'Toujours parfait après deux ans de chantier.',
+    ] },
+  },
+  {
+    id: 'P', ean: '2000000001104', categorie: 'bricolage', nom: 'Perceuse-visseuse P — 12 V, 1 batterie',
+    specs: { marque: 'Marque fictive', type: 'Perceuse-visseuse', alimentation: 'batterie', tensionV: 12, batterieAh: 1.5, accessoires: ['1 batterie', 'chargeur'], poidsKg: 1.1, garantieAns: 2 },
+    offres: [
+      { boutique: 'Boutique A', prix: 69, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique C', prix: 64, livraison: { prix: 4.99, delaiJours: 4 } },
+    ],
+    avis: { note: 4.1, nombre: 530, repartition: { 5: 280, 4: 140, 3: 55, 2: 20, 1: 35 }, textes: [
+      'Légère, parfaite pour le montage de meubles.',
+      'Livraison rapide.',
+      'La batterie ne marche plus au bout d\'un an.',
+    ] },
+  },
+
+  // Équipement sportif
+  {
+    id: 'Q', ean: '2000000001111', categorie: 'sport', nom: 'Vélo d\'appartement Q — 16 niveaux',
+    specs: { marque: 'Marque fictive', type: 'Vélo d\'appartement', niveau: 'tous niveaux', resistance: 'magnétique, 16 niveaux', programmes: 12, poidsMaxKg: 130, dimensionsCm: '95 × 54 × 140', poidsKg: 38, garantieAns: 2 },
+    offres: [
+      { boutique: 'Boutique A', prix: 349, livraison: { prix: 0, delaiJours: 4 } },
+      { boutique: 'Boutique B', prix: 329, livraison: { prix: 19.99, delaiJours: 5 } },
+    ],
+    avis: { note: 4.4, nombre: 380, repartition: { 5: 240, 4: 85, 3: 25, 2: 10, 1: 20 }, textes: [
+      'Silencieux et stable, très bon vélo.',
+      'Livré en avance, montage facile.',
+      'Fonctionne toujours après un an d\'utilisation quotidienne.',
+    ] },
+  },
+  {
+    id: 'R', ean: '2000000001128', categorie: 'sport', nom: 'Vélo d\'appartement R — 8 niveaux',
+    specs: { marque: 'Marque fictive', type: 'Vélo d\'appartement', niveau: 'débutant', resistance: 'magnétique, 8 niveaux', poidsMaxKg: 100, dimensionsCm: '85 × 50 × 120', poidsKg: 24, garantieAns: 2 },
+    offres: [
+      { boutique: 'Boutique A', prix: 189, livraison: { prix: 0, delaiJours: 3 } },
+      { boutique: 'Boutique C', prix: 199, livraison: { prix: 0, delaiJours: 3 } },
+    ],
+    avis: { note: 3.8, nombre: 290, repartition: { 5: 120, 4: 80, 3: 45, 2: 20, 1: 25 }, textes: [
+      'Correct pour débuter mais un peu bancal.',
+      'Livraison rapide.',
+      'Grince après quelques semaines.',
+    ] },
+  },
+
+  // Informatique
+  {
+    id: 'S', ean: '2000000001135', categorie: 'informatique', nom: 'Ordinateur portable S — 15,6", 16 Go, 512 Go',
+    specs: { marque: 'Marque fictive', type: 'Ordinateur portable', processeur: 'processeur fictif 8 cœurs', memoireGo: 16, stockageGo: 512, ecranPouces: 15.6, autonomieH: 10, systeme: 'Windows', poidsKg: 1.8, garantieAns: 2 },
+    offres: [
+      { boutique: 'Boutique A', prix: 799, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique B', prix: 779, livraison: { prix: 0, delaiJours: 3 } },
+      { boutique: 'Boutique C', prix: 829, livraison: { prix: 0, delaiJours: 2 } },
+    ],
+    avis: { note: 4.5, nombre: 740, repartition: { 5: 500, 4: 160, 3: 40, 2: 15, 1: 25 }, textes: [
+      'Rapide et silencieux, l\'écran est très beau.',
+      'Livraison rapide et soignée.',
+      'Aucun problème après un an.',
+    ] },
+  },
+  {
+    id: 'T', ean: '2000000001142', categorie: 'informatique', nom: 'Ordinateur portable T — 14", 8 Go, 256 Go',
+    specs: { marque: 'Marque fictive', type: 'Ordinateur portable', processeur: 'processeur fictif 4 cœurs', memoireGo: 8, stockageGo: 256, ecranPouces: 14, autonomieH: 7, systeme: 'Windows', poidsKg: 1.5, garantieAns: 1 },
+    offres: [
+      { boutique: 'Boutique A', prix: 499, livraison: { prix: 0, delaiJours: 2 } },
+      { boutique: 'Boutique C', prix: 489, livraison: { prix: 9.99, delaiJours: 4 } },
+    ],
+    avis: { note: 3.9, nombre: 450, repartition: { 5: 210, 4: 120, 3: 55, 2: 25, 1: 40 }, textes: [
+      'Correct pour la bureautique, un peu lent.',
+      'Colis arrivé en retard.',
+      'Écran noir au bout de huit mois, renvoyé au SAV.',
     ] },
   },
 ];
