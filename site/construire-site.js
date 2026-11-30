@@ -104,7 +104,7 @@ function gabarit({ titre, description, fichier, contenu, pages, demo, maintenant
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(titre)}${fichier === 'index.html' ? '' : ` | ${NOM_SITE}`}</title>
 <meta name="description" content="${esc(description)}">
-${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="icon" href="favicon.svg" type="image/svg+xml">
+${demo ? '<meta name="robots" content="noindex">\n' : ''}${fichier === 'index.html' ? '<meta name="verification" content="772897307de23558526a6d68ed4c382e">\n' : ''}<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -114,7 +114,7 @@ ${demo ? '<meta name="robots" content="noindex">\n' : ''}<link rel="icon" href="
   ${menu(pages, fichier)}
   </div>
 </header>
-${demo ? '<p class="demo"><strong>Site en construction.</strong> Les produits, prix, boutiques et avis de cette version sont inventés pour la démonstration.</p>' : ''}
+${demo ? '<p class="demo"><strong>Version de lancement.</strong> Les fiches affichées sont des exemples : elles seront remplacées par les vrais produits des boutiques partenaires dès l’arrivée de leurs catalogues.</p>' : ''}
 <main${fichier === 'index.html' ? ' class="large"' : ''}>
 ${contenu}
 </main>
