@@ -25,7 +25,28 @@ const mieux = classer(donnees.catalogue, donnees.revendeurs, 'jeu', 'ecran').fil
 verifier('écran reconnu : nombre de mieux notés', c?.mieuxNotes, mieux);
 
 // Pas de prix dans la bulle : seulement la note
-verifier('aucun prix transmis à la bulle', Object.keys(c).sort(), ['categorie', 'confiance', 'criteres', 'id', 'mieuxNotes', 'nom', 'nomCategorie', 'note', 'usage']);
+verifier('aucun prix transmis à la bulle', Object.keys(c).sort(), ['boutiquesEnStock', 'categorie', 'confiance', 'criteres', 'id', 'mieuxNotes', 'nom', 'nomCategorie', 'note', 'usage']);
+
+// En stock ailleurs : les autres boutiques qui proposent le produit (pas celle de la page)
+const produitC = exemple.catalogue.find((p) => p.id === 'C');
+const boutiquesC = new Set(produitC.offres.filter((o) => o.prix > 0).map((o) => o.boutique)).size;
+verifier('en stock ailleurs : toutes les boutiques sans page connue', c.boutiquesEnStock, boutiquesC);
+const avecLiens = { catalogue: exemple.catalogue.map((p) => (p.id !== 'C' ? p
+  : { ...p, offres: p.offres.map((o, i) => ({ ...o, lien: i === 0 ? 'https://www.fnac.com/a1' : 'https://autre.example/a' })) })), revendeurs: exemple.revendeurs };
+verifier('en stock ailleurs : la boutique de la page ne compte pas',
+  noterPage(['2000000000022'], avecLiens, 'jeu', outils, 'fnac.com')?.boutiquesEnStock,
+  new Set(produitC.offres.slice(1).filter((o) => o.prix > 0).map((o) => o.boutique)).size);
+
+// Disponibilité déclarée par la page (schema.org)
+const { etatDisponibilite } = require('./reconnaissance');
+verifier('dispo : rupture', etatDisponibilite(['https://schema.org/OutOfStock']), 'indisponible');
+verifier('dispo : rupture (http, sans majuscules)', etatDisponibilite(['http://schema.org/outofstock']), 'indisponible');
+verifier('dispo : épuisé', etatDisponibilite(['SoldOut']), 'indisponible');
+verifier('dispo : en stock', etatDisponibilite(['https://schema.org/InStock']), 'disponible');
+verifier('dispo : une offre en stock suffit', etatDisponibilite(['https://schema.org/OutOfStock', 'https://schema.org/InStock']), 'disponible');
+verifier('dispo : précommande', etatDisponibilite(['schema:PreOrder']), 'precommande');
+verifier('dispo : rien de déclaré', etatDisponibilite([]), 'inconnu');
+verifier('dispo : valeur inconnue', etatDisponibilite(['<script>', 'bientôt']), 'inconnu');
 
 // Usage inconnu ou absent : polyvalent
 verifier('usage absent → polyvalent', noterPage(['2000000000022'], donnees, undefined, outils)?.usage, 'polyvalent');

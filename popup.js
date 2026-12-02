@@ -20,6 +20,7 @@
 
   let donnees = { catalogue, revendeurs, demo: true };
   let page = { etat: 'sans-code' }; // résultat de la lecture de la page en cours
+  let dispoPage = 'inconnu'; // disponibilité déclarée par la page en cours (etatDisponibilite)
 
   const vue = document.getElementById('vue');
   const choix = document.querySelector('.segments'); // usage : seulement pour les écrans
@@ -98,6 +99,12 @@
       .map((o) => ({ ...o, total: Number.isFinite(o.livraison?.prix) ? o.prix + o.livraison.prix : null }))
       .sort((a, b) => (a.total ?? Infinity) - (b.total ?? Infinity));
 
+    if (dispoPage === 'indisponible' || dispoPage === 'precommande') {
+      const alerte = element('p', undefined, `alerte-dispo ${dispoPage}`);
+      alerte.append(element('strong', dispoPage === 'indisponible' ? 'Indisponible sur la page ouverte.' : 'En précommande sur la page ouverte.'),
+        ` ${offres.length ? 'Voici les offres en stock dans les boutiques suivies.' : 'Aucune boutique suivie ne l\'a en stock pour le moment.'}`);
+      fragment.append(alerte);
+    }
     fragment.append(element('h2', 'Meilleurs prix, par marchand'));
     if (!offres.length) {
       fragment.append(element('p', 'Aucune offre suivie pour le moment.', 'discret'));
@@ -259,12 +266,16 @@
       [onglet] = await chrome.tabs.query({ active: true, currentWindow: true });
       const [reponse] = await chrome.scripting.executeScript({ target: { tabId: onglet.id }, func: lireCodesPage });
       page = { codes: reponse.result };
+      const [dispo] = await chrome.scripting.executeScript({ target: { tabId: onglet.id }, func: lireDisponibilitePage });
+      dispoPage = etatDisponibilite(dispo.result);
       return;
     } catch { /* pas de permission : fenêtre ouverte par la bulle, ou page protégée */ }
     try {
       // Boutique suivie : la bulle de la page a déjà lu les codes-barres
       const codes = await chrome.tabs.sendMessage(onglet.id, { type: 'codes' });
       if (Array.isArray(codes)) page = { codes };
+      const dispo = await chrome.tabs.sendMessage(onglet.id, { type: 'dispo' });
+      if (Array.isArray(dispo)) dispoPage = etatDisponibilite(dispo);
     } catch { /* aucune bulle sur cette page : on affiche simplement les mieux notés */ }
   }
 

@@ -101,6 +101,24 @@ const abime = { produits: { x: [{ date: 'hier', prix: 10 }, { date: '2026-11-20'
 verifier('historique : données abîmées ignorées', Object.keys(mettreAJourHistorique(abime, [], {}, moteur, new Date('2026-11-28T06:00:00Z')).produits), []);
 const vieux = { produits: { z: [{ date: '2025-01-01', prix: 99 }] } };
 verifier('historique : vieux points oubliés', mettreAJourHistorique(vieux, [], {}, moteur, new Date('2026-11-28T06:00:00Z')).produits.z, undefined);
+// Rupture : le produit suivi n'a plus d'offre en stock → jour marqué indisponible, sans prix inventé
+const rupture = mettreAJourHistorique(h, [], exemple.revendeurs, moteur, new Date('2026-11-29T06:00:00Z'));
+verifier('historique : rupture notée', rupture.produits[unProduit[0].ean].slice(-1), [{ date: '2026-11-29', indispo: true }]);
+verifier('historique : rupture relue le lendemain', mettreAJourHistorique(rupture, unProduit, exemple.revendeurs, moteur, new Date('2026-11-30T06:00:00Z')).produits[unProduit[0].ean].map((p) => p.prix ?? 'rupture'), [239, 239, 'rupture', 239]);
+verifier('historique : que des ruptures → oublié', mettreAJourHistorique({ produits: { r: [{ date: '2026-11-28', indispo: true }] } }, [], {}, moteur, new Date('2026-11-29T06:00:00Z')).produits.r, undefined);
+
+// Lecture de la courbe : prix habituel, plus bas, pic suspect, ruptures
+const { analyserHistorique } = require('../site/construire-site');
+const jours40 = Array.from({ length: 40 }, (_, i) => new Date(Date.UTC(2026, 9, 1) + i * 864e5).toISOString().slice(0, 10));
+const hist = jours40.map((date, i) => (i >= 10 && i < 15 ? { date, prix: 140 } : i === 20 ? { date, prix: 80 } : i >= 25 && i < 28 ? { date, indispo: true } : { date, prix: 100 }));
+const lu = analyserHistorique(hist);
+verifier('courbe : prix habituel = médiane', lu.habituel, 100);
+verifier('courbe : plus bas', [lu.plusBas.prix, lu.plusBas.date], [80, jours40[20]]);
+verifier('courbe : pic suspect de 5 jours', [lu.pic?.prix, lu.pic?.jours], [140, 5]);
+verifier('courbe : une rupture de 3 jours', lu.indispos.map((s) => s.fin - s.debut + 1), [3]);
+verifier('courbe : écart du jour au prix habituel', lu.ecart, 0);
+verifier('courbe : prix stable → pas de pic', analyserHistorique(jours40.map((date) => ({ date, prix: 50 }))).pic, null);
+verifier('courbe : un seul jour → rien', analyserHistorique([{ date: '2026-11-01', prix: 10 }]), null);
 
 // 11. Fiche complète : avantages et inconvénients, comparaison, alternatives, historique
 const resEcrans = moteur.classer(exemple.catalogue, exemple.revendeurs, 'polyvalent', 'ecran');
@@ -112,9 +130,12 @@ const avecHistorique = construireSite({ catalogue: exemple.catalogue, revendeurs
 const ficheB = avecHistorique['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
 verifier('fiche : avantages et inconvénients', ficheB.includes('Points forts') && ficheB.includes('Points faibles'), true);
 verifier('fiche : comparaison et alternatives', ficheB.includes('class="comparaison"') && ficheB.includes('class="alternatives"'), true);
-verifier('fiche : graphique de l\'historique', ficheB.includes('class="historique"') && ficheB.includes('Prix le plus bas'), true);
-const ficheSansHistorique = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant })['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
-verifier('fiche : pas d\'historique inventé', ficheSansHistorique.includes('class="historique"'), false);
+verifier('fiche : graphique de l\'historique', ficheB.includes('class="historique"') && ficheB.includes('Prix le plus bas') && ficheB.includes('Prix habituel'), true);
+verifier('fiche : vrai historique non marqué « exemple »', ficheB.includes('historique exemple'), false);
+const ficheSansHistorique = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant, demo: false })['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
+verifier('fiche : pas d\'historique inventé avec de vraies données', ficheSansHistorique.includes('class="historique'), false);
+const ficheDemo = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant })['ecran-modele-b-27-pouces-qhd-ips-165-hz.html'];
+verifier('fiche démo : courbe d\'exemple signalée', ficheDemo.includes('class="historique exemple"') && ficheDemo.includes('cette courbe est inventée'), true);
 
 // 12. Caractéristiques comparées dans les autres catégories
 const siteDemo = construireSite({ catalogue: exemple.catalogue, revendeurs: exemple.revendeurs, moteur, maintenant });

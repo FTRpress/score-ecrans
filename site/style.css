@@ -254,13 +254,47 @@ td small { color: var(--doux); }
 .contre li strong::before { content: "− "; color: var(--faible); }
 
 /* Historique des prix */
-.historique { margin: 0; padding: 14px 16px 10px; border: 1px solid var(--bord); border-radius: 14px; background: var(--carte); }
-.historique svg { display: block; width: 100%; height: auto; }
-.historique text { fill: var(--doux); font-size: 13px; }
-.historique .axe { stroke: var(--bord); stroke-dasharray: 4 4; }
-.historique .courbe { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
-.historique .point-bas { fill: var(--bon); stroke: var(--carte); stroke-width: 2; }
-.historique figcaption { margin-top: 6px; color: var(--doux); font-size: 0.92rem; }
+/* Historique du meilleur prix : escalier, prix habituel, plus bas, pic suspect, ruptures de stock */
+.historique { --courbe: #d9822b; --courbe-aire: rgb(217 130 43 / 0.12);
+  margin: 0; padding: 18px 20px 14px; border: 1px solid var(--bord); border-radius: 16px; background: var(--carte); }
+@media (prefers-color-scheme: dark) { .historique { --courbe: #f0a95a; --courbe-aire: rgb(240 169 90 / 0.14); } }
+.historique-haut { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--bord); }
+.historique-haut > div:first-child { display: flex; flex-direction: column; line-height: 1.3; }
+.historique-haut > div:first-child span { color: var(--doux); font-size: 0.9rem; }
+.historique-prix { display: flex; align-items: center; gap: 10px; }
+.historique-prix strong { font-size: 1.6rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.ecart { padding: 3px 9px; border-radius: 8px; font-size: 0.85rem; font-weight: 600; white-space: nowrap; }
+.ecart.bon { background: var(--bon-fond); color: var(--bon); }
+.ecart.cher, .ecart.rupture { background: var(--faible-fond); color: var(--faible); }
+.ecart.neutre { background: var(--surface); color: var(--doux); }
+.courbe-cadre { position: relative; height: 240px; margin: 36px 6px 30px 64px; }
+.courbe-cadre svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.courbe-cadre .grille-ligne { stroke: var(--bord); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.courbe-cadre .aire { fill: var(--courbe-aire); }
+.courbe-cadre .courbe { fill: none; stroke: var(--courbe); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.courbe-cadre .ligne-habituel { stroke: var(--doux); stroke-width: 1; stroke-dasharray: 5 5; vector-effect: non-scaling-stroke; opacity: 0.6; }
+.courbe-cadre .bande-pic { fill: var(--faible); opacity: 0.08; }
+.courbe-cadre .bande-rupture { fill: var(--doux); opacity: 0.1; }
+.axe-prix { position: absolute; right: calc(100% + 10px); transform: translateY(-50%); color: var(--doux); font-size: 0.8rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.axe-dates { position: absolute; left: 0; right: 0; top: calc(100% + 8px); height: 1.2em; }
+.axe-dates span { position: absolute; transform: translateX(-50%); color: var(--doux); font-size: 0.8rem; white-space: nowrap; }
+.point-bas { position: absolute; width: 12px; height: 12px; border: 3px solid var(--bon); border-radius: 50%; background: var(--carte); transform: translate(-50%, -50%); }
+.repere { position: absolute; padding: 3px 9px; border: 1px solid var(--bord); border-radius: 8px; background: var(--carte);
+  font-size: 0.82rem; font-weight: 600; white-space: nowrap; box-shadow: var(--ombre); line-height: 1.35; }
+.repere-habituel { left: 8px; transform: translateY(calc(-100% - 6px)); }
+.repere-bas { transform: translate(var(--dx, -50%), 14px); color: var(--bon); border-color: var(--bon-fond); }
+.repere-pic { transform: translate(var(--dx, -50%), calc(-100% - 10px)); color: var(--faible); border-color: var(--faible-fond); }
+.repere-rupture { top: 6px; transform: translateX(var(--dx, -50%)); color: var(--doux); font-weight: 500; box-shadow: none; }
+.historique figcaption { margin-top: 4px; color: var(--doux); font-size: 0.92rem; }
+.historique.exemple .historique-haut > div:first-child span { color: var(--moyen); }
+@media (max-width: 600px) {
+  .historique { padding: 14px 12px 12px; }
+  .courbe-cadre { height: 200px; margin: 58px 2px 30px 52px; }
+  .repere { font-size: 0.72rem; padding: 2px 6px; }
+  .repere-pic { white-space: normal; width: max-content; max-width: 46%; text-align: center; }
+  .historique-prix strong { font-size: 1.3rem; }
+}
 
 /* Comparaison avec les produits similaires */
 .defilant { overflow-x: auto; border-radius: 14px; }
@@ -327,3 +361,11 @@ footer a { color: var(--doux); }
   .offres td.boutique { font-weight: 700; }
   .offres td[data-titre]::before { content: attr(data-titre); display: block; font-size: 0.8rem; color: var(--doux); }
 }
+
+/* Page « Toutes les catégories » */
+.famille { margin-top: 28px; }
+.liste-categories { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.liste-categories li { padding: 12px 14px; border: 1px solid var(--bord); border-radius: 10px; background: var(--carte); }
+.liste-categories a { font-weight: 600; color: var(--texte); text-decoration: none; }
+.liste-categories a:hover { color: var(--accent); }
+.liste-categories small { display: block; margin-top: 2px; color: var(--doux); }

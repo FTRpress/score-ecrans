@@ -79,6 +79,8 @@ main { min-height: 120px; }
 h2 { margin: 16px 0 8px; font-size: 13px; font-weight: 500; color: var(--doux); }
 .attente { margin: 40px 0; text-align: center; color: var(--doux); }
 .discret { margin: 6px 0 0; font-size: 12px; color: var(--doux); }
+.alerte-dispo { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 12.5px; background: var(--faible-fond); color: var(--faible); }
+.alerte-dispo.precommande { background: var(--moyen-fond); color: var(--moyen); }
 .info { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--surface); font-size: 12.5px; color: var(--doux); }
 
 /* Note sur 10 */

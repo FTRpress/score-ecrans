@@ -7,12 +7,21 @@
  * @param {{catalogue, revendeurs}} donnees
  * @param {string} usage      'polyvalent' | 'jeu' | 'bureautique' (ne compte que pour les écrans)
  * @param {{reconnaitre, classer, nomCategorie}} outils  fonctions de reconnaissance.js et moteur-score.js
- * @returns {null | {nom, note, categorie, nomCategorie, usage, confiance, criteres, mieuxNotes}}
+ * @param {string} [hote]    nom de domaine de la page (ex. www.fnac.com) : ses propres offres ne comptent pas
+ *                           dans « en stock ailleurs »
+ * @returns {null | {nom, note, categorie, nomCategorie, usage, confiance, criteres, mieuxNotes, boutiquesEnStock}}
  *   null : produit non reconnu, ou pas assez de données pour le noter (alors pas de bulle).
+ *   boutiquesEnStock : nombre d'autres boutiques suivies qui le proposent (les flux ne gardent que les offres en stock).
  */
 const USAGES_BULLE = ['polyvalent', 'jeu', 'bureautique'];
 
-function noterPage(codes, donnees, usage, outils) {
+const sansWww = (h) => String(h || '').toLowerCase().replace(/^www\./, '');
+function hoteDe(lien) {
+  const m = /^https?:\/\/([^/:?#@]+)/i.exec(String(lien || ''));
+  return m ? sansWww(m[1]) : null;
+}
+
+function noterPage(codes, donnees, usage, outils, hote) {
   const u = USAGES_BULLE.includes(usage) ? usage : 'polyvalent';
   const page = outils.reconnaitre(codes, donnees.catalogue);
   if (page.etat !== 'trouve') return null;
@@ -22,6 +31,10 @@ function noterPage(codes, donnees, usage, outils) {
   const produit = resultats.find((r) => r.id === page.produit.id);
   if (!produit || !produit.complete) return null;
   const memeCategorie = resultats.filter((r) => r.categorie === produit.categorie);
+  const ici = sansWww(hote);
+  const ailleurs = new Set((page.produit.offres || [])
+    .filter((o) => Number.isFinite(o.prix) && o.prix > 0 && !(ici && hoteDe(o.lien) === ici))
+    .map((o) => o.boutique));
 
   return {
     id: produit.id,
@@ -33,6 +46,7 @@ function noterPage(codes, donnees, usage, outils) {
     confiance: produit.confiance,
     criteres: Object.fromEntries(Object.entries(produit.criteres).map(([cle, c]) => [cle, c.note])),
     mieuxNotes: memeCategorie.filter((r) => r.complete && r.noteGlobale > produit.noteGlobale).length,
+    boutiquesEnStock: ailleurs.size,
   };
 }
 

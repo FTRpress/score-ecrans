@@ -140,7 +140,38 @@
     .analyse:hover { text-decoration: underline; }
     .aide { margin: 8px 0 0; font-size: 12px; color: var(--doux); }
     .aide[hidden] { display: none; }
+    /* Article indisponible sur la page : signalé sur le badge et en tête du détail */
+    .marque small.rupture { color: var(--faible); }
+    .dispo { margin: 0 0 12px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px; background: var(--faible-fond); color: var(--faible); }
+    .dispo.precommande { background: var(--moyen-fond); color: var(--moyen); }
+    .dispo strong { display: block; font-weight: 600; }
+    .dispo[hidden] { display: none; }
   `;
+  const TEXTES_DISPO = {
+    indisponible: { badge: 'Indisponible ici ›', titre: 'Indisponible sur cette page' },
+    precommande: { badge: 'En précommande ici ›', titre: 'En précommande sur cette page' },
+  };
+
+  // Où trouver le produit en stock : d'après les flux des boutiques suivies (elles n'envoient que leurs offres en stock)
+  function texteAilleurs(n) {
+    if (!n) return 'Aucune autre boutique suivie ne l\'a en stock pour le moment.';
+    return `En stock chez ${n} autre${n > 1 ? 's' : ''} boutique${n > 1 ? 's' : ''} suivie${n > 1 ? 's' : ''} : cliquez pour comparer.`;
+  }
+
+  // Met à jour le badge et le détail selon la disponibilité lue sur la page
+  function montrerDispo(dispo) {
+    if (!boite) return;
+    const texte = TEXTES_DISPO[dispo];
+    const petit = boite.querySelector('.marque small');
+    petit.textContent = texte ? texte.badge : 'Voir les offres ›';
+    petit.classList.toggle('rupture', Boolean(texte));
+    const bloc = boite.querySelector('.dispo');
+    bloc.hidden = !texte;
+    bloc.classList.toggle('precommande', dispo === 'precommande');
+    if (texte) {
+      bloc.replaceChildren(element('strong', texte.titre), element('span', texteAilleurs(bloc.dataset.ailleurs ? Number(bloc.dataset.ailleurs) : 0)));
+    }
+  }
 
   // Logo : une loupe bleue avec une coche verte (même dessin que icones/logo.svg)
   function logo() {
@@ -175,6 +206,10 @@
     const contexte = res.usage ? `note ${USAGES[res.usage]}` : res.nomCategorie;
     div.append(element('p', nom, 'titre'),
       element('p', [...reste, contexte].filter(Boolean).join(' · '), 'sous'));
+    const dispo = element('p', undefined, 'dispo');
+    dispo.hidden = true;
+    dispo.dataset.ailleurs = String(Number.isInteger(res.boutiquesEnStock) ? res.boutiquesEnStock : 0);
+    div.append(dispo);
 
     const ul = element('ul');
     for (const [cle, note] of Object.entries(res.criteres)) {
@@ -209,7 +244,7 @@
     return div;
   }
 
-  function afficher(res) {
+  function afficher(res, dispo) {
     retirer();
     hote = document.createElement('compara-bulle');
     const ombre = hote.attachShadow({ mode: 'closed' });
@@ -259,6 +294,12 @@
     ombre.append(style, bulle);
     document.documentElement.append(hote);
     boite = bulle;
+    montrerDispo(dispo);
+    // Indisponible ici : le détail s'ouvre seul la première fois, pour le dire tout de suite
+    if (dispo === 'indisponible') {
+      detail.hidden = false;
+      pastille.setAttribute('aria-expanded', 'true');
+    }
     placer();
   }
 
@@ -270,6 +311,11 @@
       retirer();
     }
     placer(); // la photo a pu changer (carrousel, chargement tardif)
+    // La disponibilité peut changer sans recharger la page (choix d'une couleur, d'une taille…)
+    if (boite) {
+      const dispo = etatDisponibilite(lireDisponibilitePage());
+      if (dispo !== etat.dispo) { etat.dispo = dispo; montrerDispo(dispo); }
+    }
     if (etat.fini || fermeeSur === location.href) return;
     etat.essais += 1;
     const codes = lireCodesPage();
@@ -281,14 +327,18 @@
     const adresse = location.href;
     let res = null;
     try { res = await chrome.runtime.sendMessage({ type: 'noter', codes }); } catch { return; /* extension rechargée */ }
-    if (res && location.href === adresse && fermeeSur !== adresse) afficher(res);
+    if (res && location.href === adresse && fermeeSur !== adresse) {
+      etat.dispo = etatDisponibilite(lireDisponibilitePage());
+      afficher(res, etat.dispo);
+    }
   }
 
   // La fenêtre de l'extension, ouverte depuis la bulle, demande les codes-barres déjà lus ici
   // (Chrome ne la laisse pas relire la page dans ce cas).
   chrome.runtime.onMessage.addListener((message, expediteur, repondre) => {
-    if (expediteur.id !== chrome.runtime.id || message?.type !== 'codes') return false;
-    repondre(lireCodesPage());
+    if (expediteur.id !== chrome.runtime.id) return false;
+    if (message?.type === 'codes') repondre(lireCodesPage());
+    else if (message?.type === 'dispo') repondre(lireDisponibilitePage());
     return false;
   });
 

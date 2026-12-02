@@ -31,6 +31,41 @@ function lireCodesPage() {
   return codes.slice(0, 200);
 }
 
+// Exécutée DANS la page ouverte, comme lireCodesPage : aucune variable extérieure.
+// Renvoie les disponibilités que la page déclare pour son produit (schema.org « availability » des offres),
+// par exemple ['https://schema.org/OutOfStock']. Les produits suggérés à côté sont ignorés.
+function lireDisponibilitePage() {
+  const LIES = ['isRelatedTo', 'isSimilarTo', 'isAccessoryOrSparePartFor'];
+  const valeurs = [];
+  const parcourir = (noeud, profondeur) => {
+    if (!noeud || typeof noeud !== 'object' || profondeur > 8) return;
+    if (Array.isArray(noeud)) { noeud.forEach((n) => parcourir(n, profondeur + 1)); return; }
+    const types = [].concat(noeud['@type']);
+    if (types.some((t) => /(^|\/)(Offer|AggregateOffer)$/.test(t)) && noeud.availability) valeurs.push(String(noeud.availability));
+    for (const [cle, valeur] of Object.entries(noeud)) if (!LIES.includes(cle)) parcourir(valeur, profondeur + 1);
+  };
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { parcourir(JSON.parse(script.textContent), 0); } catch { /* bloc illisible : ignoré */ }
+  }
+  for (const e of document.querySelectorAll('[itemprop="availability"]')) {
+    valeurs.push(e.getAttribute('href') || e.getAttribute('content') || e.textContent);
+  }
+  return valeurs.slice(0, 50).map((v) => String(v).slice(0, 100));
+}
+
+/**
+ * Interprète les disponibilités lues sur la page.
+ * @returns {'disponible'|'precommande'|'indisponible'|'inconnu'}
+ * Une seule offre en stock suffit pour « disponible » : on n'annonce une rupture que si la page la déclare sans ambiguïté.
+ */
+function etatDisponibilite(valeurs) {
+  const mots = (valeurs || []).map((v) => String(v).trim().split(/[/#:]/).pop().toLowerCase().replace(/[^a-z]/g, ''));
+  if (mots.some((m) => ['instock', 'limitedavailability', 'onlineonly'].includes(m))) return 'disponible';
+  if (mots.some((m) => ['preorder', 'presale', 'backorder'].includes(m))) return 'precommande';
+  if (mots.some((m) => ['outofstock', 'soldout', 'discontinued', 'instoreonly'].includes(m))) return 'indisponible';
+  return 'inconnu';
+}
+
 // Vérifie la clé de contrôle et complète à 14 chiffres. null si le code est invalide.
 function normaliserCode(valeur) {
   const v = String(valeur ?? '').trim();
@@ -54,4 +89,4 @@ function reconnaitre(codesPage, catalogue) {
   return produit ? { etat: 'trouve', produit } : { etat: 'inconnu' };
 }
 
-if (typeof module !== 'undefined') module.exports = { lireCodesPage, normaliserCode, reconnaitre };
+if (typeof module !== 'undefined') module.exports = { lireCodesPage, lireDisponibilitePage, etatDisponibilite, normaliserCode, reconnaitre };

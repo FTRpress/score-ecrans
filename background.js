@@ -31,7 +31,9 @@ chrome.runtime.onMessage.addListener((message, expediteur, repondre) => {
     (async () => {
       const { usage } = await chrome.storage.local.get('usage');
       const donnees = await donneesAJour();
-      const res = noterPage(message.codes.slice(0, 200), donnees, usage, { reconnaitre, classer: MoteurScore.classer, nomCategorie: MoteurScore.nomCategorie });
+      let hote = null; // boutique de l'onglet, d'après Chrome (pas d'après la page)
+      try { hote = new URL(expediteur.url || expediteur.tab.url).hostname; } catch { /* adresse inconnue */ }
+      const res = noterPage(message.codes.slice(0, 200), donnees, usage, { reconnaitre, classer: MoteurScore.classer, nomCategorie: MoteurScore.nomCategorie }, hote);
       // Adresse de la fiche du produit sur le site (bouton « Voir l'analyse complète »)
       if (res) res.fiche = URL_SITE + (ConstruireSite.fichesDuCatalogue(donnees.catalogue, MoteurScore).get(res.id) ?? '');
       repondre(res);

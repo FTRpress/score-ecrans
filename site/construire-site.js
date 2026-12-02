@@ -73,12 +73,16 @@ function liens(liste, actif) {
 }
 
 // Noms courts pour le menu (le nom complet reste dans les titres des pages)
-const NOMS_COURTS = { ecran: 'Écrans', bricolage: 'Bricolage', sport: 'Sport', mobilier: 'Mobilier', tv: 'TV', telephonie: 'Téléphones' };
+const NOMS_COURTS = { ecran: 'Écrans', bricolage: 'Bricolage', sport: 'Sport', mobilier: 'Mobilier', tv: 'TV', telephonie: 'Téléphones',
+  photo: 'Photo', musique: 'Musique', outdoor: 'Camping', mode: 'Mode', chaussures: 'Chaussures', beaute: 'Beauté', bijoux: 'Bijoux',
+  alimentation: 'Épicerie', sante: 'Santé', puericulture: 'Bébé', jouets: 'Jouets', 'loisirs-creatifs': 'Loisirs créatifs',
+  livres: 'Livres', animalerie: 'Animaux', auto: 'Auto' };
 
 // Menu principal : une entrée par catégorie (les pages écrans comptent comme « Écrans PC »)
 function menu(pages, actif) {
   const pageEcran = pages.ecrans.some(([f]) => f === actif);
   const liste = [
+    ...(pages.categories.length > 1 ? [['categories.html', 'Toutes les catégories']] : []),
     ...pages.categories.map((c) => [c.fichier, NOMS_COURTS[c.id] ?? c.nom]),
     ['methode.html', 'Méthode'],
     ['extension.html', 'Extension'],
@@ -332,37 +336,196 @@ function pourEtContre(criteres) {
 </div>`;
 }
 
-// Historique du meilleur prix : petit graphique en escalier (au moins 2 jours), sinon une phrase honnête.
-function historiquePrix(points, demo) {
-  if (!points || points.length < 2) {
+// ---------- Historique du meilleur prix ----------
+// Un point par jour : { date: 'AAAA-MM-JJ', prix } ou { date, indispo: true } (aucune boutique ne l'avait en stock).
+
+const JOUR_MS = 24 * 3600 * 1000;
+const jourVersTemps = (date) => Date.parse(`${date}T00:00:00Z`);
+const tempsVersJour = (t) => new Date(t).toISOString().slice(0, 10);
+const arrondiPrix = (n) => Math.round(n * 100) / 100;
+
+function mediane(valeurs) {
+  const v = [...valeurs].sort((a, b) => a - b);
+  const m = Math.floor(v.length / 2);
+  return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2;
+}
+
+// Suites de jours consécutifs qui vérifient `test` : [{ debut, fin }] (indices inclus)
+function suites(points, test) {
+  const res = [];
+  points.forEach((p, i) => {
+    if (!test(p)) return;
+    const der = res[res.length - 1];
+    if (der && der.fin === i - 1) der.fin = i; else res.push({ debut: i, fin: i });
+  });
+  return res;
+}
+
+/**
+ * Lecture de l'historique : prix habituel (médiane des jours en stock), plus bas, aujourd'hui,
+ * périodes sans stock, et « pic » suspect : prix gonflé peu de temps (souvent avant une fausse promo).
+ */
+function analyserHistorique(points) {
+  const valides = (points || []).filter((p) => p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) && (p.indispo === true || (Number.isFinite(p.prix) && p.prix > 0)))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const enStock = valides.filter((p) => !p.indispo);
+  if (enStock.length < 2) return null;
+  const habituel = arrondiPrix(mediane(enStock.map((p) => p.prix)));
+  const plusBas = enStock.reduce((m, p) => (p.prix < m.prix ? p : m));
+  const plusHaut = enStock.reduce((m, p) => (p.prix > m.prix ? p : m));
+  const dernier = valides[valides.length - 1];
+  // Pic : au moins 15 % au-dessus du prix habituel, pendant 30 jours au plus, le plus cher retenu
+  const pics = suites(valides, (p) => !p.indispo && p.prix >= habituel * 1.15)
+    .filter((s) => s.fin - s.debut + 1 <= 30 && s.fin - s.debut + 1 < enStock.length / 2)
+    .map((s) => ({ ...s, prix: Math.max(...valides.slice(s.debut, s.fin + 1).map((p) => p.prix)), jours: s.fin - s.debut + 1 }))
+    .sort((a, b) => b.prix - a.prix);
+  return {
+    points: valides, habituel, plusBas, plusHaut, dernier,
+    aujourdhui: dernier.indispo ? null : dernier.prix,
+    ecart: dernier.indispo ? null : Math.round(((dernier.prix - habituel) / habituel) * 100),
+    pic: pics[0] ?? null,
+    indispos: suites(valides, (p) => p.indispo),
+  };
+}
+
+// Courbe d'exemple pour le site de démonstration (clairement signalée) : 6 mois autour du prix actuel
+function historiqueExemple(prixActuel, graine, fin) {
+  let s = [...String(graine)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) || 1;
+  const hasard = () => { s = (s * 1103515245 + 12345) >>> 0; return s / 2 ** 32; };
+  const habituel = prixActuel * (1.04 + hasard() * 0.08);
+  const jours = 180;
+  const debutPic = 30 + Math.floor(hasard() * 25); // compté en jours depuis aujourd'hui
+  const debutRupture = 95 + Math.floor(hasard() * 15);
+  const debutBaisse = 125 + Math.floor(hasard() * 15);
+  const points = [];
+  for (let k = jours - 1; k >= 0; k--) {
+    const date = tempsVersJour(jourVersTemps(fin) - k * JOUR_MS);
+    let prix = habituel;
+    if (k <= debutBaisse && k > debutBaisse - 18) prix = habituel * 0.86;
+    if (k <= debutPic && k > debutPic - 16) prix = habituel * 1.38;
+    if (k < 12) prix = prixActuel;
+    if (k <= debutRupture && k > debutRupture - 6) { points.push({ date, indispo: true }); continue; }
+    if (k >= 150 && k < 165) prix = habituel * 0.95;
+    points.push({ date, prix: Math.round(prix) - 0.01 });
+  }
+  points[points.length - 1].prix = prixActuel;
+  return points;
+}
+
+// Graduations rondes de l'axe des prix
+function graduations(bas, haut, nombreVoulu = 4) {
+  const brut = (haut - bas) / nombreVoulu;
+  const puissance = 10 ** Math.floor(Math.log10(brut));
+  // Le pas « rond » qui donne le nombre de graduations le plus proche de celui voulu
+  const pas = [1, 2, 2.5, 5, 10].map((m) => m * puissance)
+    .reduce((m, p) => (Math.abs((haut - bas) / p - nombreVoulu) < Math.abs((haut - bas) / m - nombreVoulu) ? p : m));
+  const res = [];
+  for (let v = Math.ceil(bas / pas) * pas; v <= haut + 1e-9; v += pas) res.push(Math.round(v * 100) / 100);
+  return res;
+}
+
+/**
+ * Graphique en escalier du meilleur prix (livraison comprise), dessiné sans JavaScript.
+ * Repères : prix habituel, plus bas, pic suspect, périodes sans stock.
+ * Sans assez de données : une phrase honnête. Sur le site de démonstration : une courbe d'exemple signalée.
+ */
+function historiquePrix(points, demo, { prixActuel = null, graine = '' } = {}) {
+  let exemple = false;
+  if ((!points || points.length < 2) && demo && Number.isFinite(prixActuel)) {
+    points = historiqueExemple(prixActuel, graine, tempsVersJour(Date.now()));
+    exemple = true;
+  }
+  const a = analyserHistorique(points);
+  if (!a) {
     return `<p class="discret-site">${demo
       ? 'Bientôt disponible : le meilleur prix sera enregistré chaque jour dès que les boutiques partenaires nous enverront leurs prix.'
       : 'Le meilleur prix est enregistré chaque jour : le graphique apparaîtra dès demain.'}</p>`;
   }
-  const L = 640, H = 190, g = 58, d = 14, h = 14, b = 30;
-  const temps = points.map((p) => Date.parse(`${p.date}T12:00:00Z`));
-  const prix = points.map((p) => p.prix);
-  const [t0, t1] = [Math.min(...temps), Math.max(...temps)];
-  const [pMin, pMax] = [Math.min(...prix), Math.max(...prix)];
-  const marge = (pMax - pMin) * 0.2 || pMax * 0.05;
-  const [bas, haut] = [pMin - marge, pMax + marge];
-  const X = (t) => g + ((t - t0) / (t1 - t0)) * (L - g - d);
-  const Y = (v) => h + ((haut - v) / (haut - bas)) * (H - h - b);
-  const r1 = (n) => Math.round(n * 10) / 10;
-  let trace = `M${r1(X(temps[0]))} ${r1(Y(prix[0]))}`;
-  for (let i = 1; i < points.length; i++) trace += `H${r1(X(temps[i]))}V${r1(Y(prix[i]))}`;
-  const iMin = prix.indexOf(pMin);
-  const jour = (p) => new Date(`${p.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'Europe/Paris' });
-  const dernier = points[points.length - 1];
-  return `<figure class="historique">
-<svg viewBox="0 0 ${L} ${H}" role="img" aria-label="Meilleur prix du ${esc(jour(points[0]))} au ${esc(jour(dernier))} : de ${esc(euros(pMin))} à ${esc(euros(pMax))}">
-<line class="axe" x1="${g}" x2="${L - d}" y1="${r1(Y(pMax))}" y2="${r1(Y(pMax))}"/><line class="axe" x1="${g}" x2="${L - d}" y1="${r1(Y(pMin))}" y2="${r1(Y(pMin))}"/>
-<text x="${g - 8}" y="${r1(Y(pMax)) + 4}" text-anchor="end">${esc(euros(pMax))}</text><text x="${g - 8}" y="${r1(Y(pMin)) + 4}" text-anchor="end">${esc(euros(pMin))}</text>
-<path class="courbe" d="${trace}H${L - d}"/>
-<circle class="point-bas" cx="${r1(X(temps[iMin]))}" cy="${r1(Y(pMin))}" r="5"/>
-<text x="${g}" y="${H - 8}">${esc(jour(points[0]))}</text><text x="${L - d}" y="${H - 8}" text-anchor="end">${esc(jour(dernier))}</text>
-</svg>
-<figcaption>Prix le plus bas : <strong>${euros(pMin)}</strong> le ${esc(new Date(`${points[iMin].date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }))}. Aujourd'hui : <strong>${euros(dernier.prix)}</strong>.</figcaption>
+  const { habituel, plusBas, dernier, pic } = a;
+  const pts = a.points;
+  const t0 = jourVersTemps(pts[0].date);
+  const t1 = jourVersTemps(dernier.date) + JOUR_MS; // le dernier jour occupe sa journée entière
+  const prixEnStock = pts.filter((p) => !p.indispo).map((p) => p.prix);
+  const [pMin, pMax] = [Math.min(...prixEnStock), Math.max(...prixEnStock)];
+  const marge = (pMax - pMin) * 0.25 || pMax * 0.08;
+  const ticks = graduations(Math.max(0, pMin - marge), pMax + marge);
+  const [bas, haut] = [Math.min(ticks[0], pMin - marge * 0.5), Math.max(ticks[ticks.length - 1], pMax + marge * 0.4)];
+  // Dessin dans un repère 1000 × 100, étiré à la taille du cadre ; les textes sont en HTML (lisibles sur téléphone)
+  const X = (t) => ((t - t0) / (t1 - t0)) * 1000;
+  const Y = (v) => ((haut - v) / (haut - bas)) * 100;
+  const r = (n) => Math.round(n * 100) / 100;
+  const pc = (n, max) => `${r(Math.min(Math.max(n / max * 100, 0), 100))}%`;
+  // Étiquette posée au-dessus d'un point : centrée au milieu, alignée sur le point près des bords (jamais coupée)
+  const pcEtiquette = (n) => {
+    const x = Math.min(Math.max(n / 10, 0), 100);
+    const dx = x < 30 ? Math.max(-50, -x * 1.6) : x > 70 ? Math.min(-50, -50 - (x - 70) * 1.66) : -50;
+    return `${r(x)}%;--dx:${r(dx)}%`;
+  };
+  const xJour = (i) => X(jourVersTemps(pts[i].date));
+  const xFin = (i) => X(jourVersTemps(pts[i].date) + JOUR_MS);
+
+  // Escalier et surface, une partie par période en stock
+  let trace = '', surface = '';
+  for (const s of suites(pts, (p) => !p.indispo)) {
+    let d = `M${r(xJour(s.debut))} ${r(Y(pts[s.debut].prix))}`;
+    for (let i = s.debut + 1; i <= s.fin; i++) {
+      if (pts[i].prix !== pts[i - 1].prix) d += `H${r(xJour(i))}V${r(Y(pts[i].prix))}`;
+    }
+    d += `H${r(xFin(s.fin))}`;
+    trace += d;
+    surface += `${d}V100H${r(xJour(s.debut))}Z`;
+  }
+  const bandes = [
+    ...a.indispos.map((s) => `<rect class="bande-rupture" x="${r(xJour(s.debut))}" y="0" width="${r(xFin(s.fin) - xJour(s.debut))}" height="100"/>`),
+    ...(pic ? [`<rect class="bande-pic" x="${r(xJour(pic.debut))}" y="0" width="${r(xFin(pic.fin) - xJour(pic.debut))}" height="100"/>`] : []),
+  ].join('');
+  const lignes = ticks.map((v) => `<line class="grille-ligne" x1="0" x2="1000" y1="${r(Y(v))}" y2="${r(Y(v))}"/>`).join('');
+
+  // Étiquettes HTML posées en pourcentage du cadre
+  const iBas = pts.indexOf(plusBas);
+  const centre = (debut, fin) => (xJour(debut) + xFin(fin)) / 2;
+  const etiquettes = [
+    ...ticks.map((v) => `<span class="axe-prix" style="top:${pc(Y(v), 100)}">${esc(euros(v))}</span>`),
+    `<span class="repere repere-habituel" style="top:${pc(Y(habituel), 100)}">Prix habituel ${esc(euros(habituel))}</span>`,
+    `<span class="repere repere-bas" style="left:${pcEtiquette(centre(iBas, iBas))};top:${pc(Y(plusBas.prix), 100)}">Plus bas ${esc(euros(plusBas.prix))}</span>`,
+    ...(pic ? [`<span class="repere repere-pic" style="left:${pcEtiquette(centre(pic.debut, pic.fin))};top:${pc(Y(pic.prix), 100)}">${esc(euros(pic.prix))} pendant ${pic.jours} jour${pic.jours > 1 ? 's' : ''} seulement</span>`] : []),
+    ...a.indispos.filter((s) => s.fin - s.debut + 1 >= 3).map((s) => `<span class="repere repere-rupture" style="left:${pcEtiquette(centre(s.debut, s.fin))}">Indisponible</span>`),
+  ].join('');
+  const point = `<span class="point-bas" style="left:${pc(centre(iBas, iBas), 1000)};top:${pc(Y(plusBas.prix), 100)}"></span>`;
+
+  // Dates : début de chaque mois si l'historique est long, sinon quelques jours
+  const duree = (t1 - t0) / JOUR_MS;
+  const dates = [];
+  if (duree > 45) {
+    const d = new Date(t0);
+    for (let m = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)).getTime(); m < t1; m = new Date(Date.UTC(new Date(m).getUTCFullYear(), new Date(m).getUTCMonth() + 1, 1)).getTime()) {
+      dates.push([m + 15 * JOUR_MS < t1 ? m + 15 * JOUR_MS : m, new Date(m).toLocaleDateString('fr-FR', { month: 'short', timeZone: 'UTC' })]);
+    }
+  } else {
+    const pas = Math.max(1, Math.ceil(duree / 5));
+    for (let t = t0; t < t1; t += pas * JOUR_MS) dates.push([t + JOUR_MS / 2, new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' })]);
+  }
+  const axeDates = dates.map(([t, texte]) => `<span style="left:${pc(X(t), 1000)}">${esc(texte)}</span>`).join('');
+
+  const longJour = (p) => new Date(`${p.date}T12:00:00Z`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+  const badge = a.ecart === null ? '<span class="ecart rupture">Indisponible aujourd\'hui</span>'
+    : a.ecart <= -3 ? `<span class="ecart bon">${a.ecart} % sous le prix habituel</span>`
+      : a.ecart >= 3 ? `<span class="ecart cher">+${a.ecart} % au-dessus du prix habituel</span>`
+        : '<span class="ecart neutre">Au prix habituel</span>';
+  const nbJours = pts.length;
+  const resume = `Meilleur prix sur ${nbJours} jours : habituellement ${euros(habituel)}, au plus bas ${euros(plusBas.prix)} le ${longJour(plusBas)}${a.aujourdhui === null ? ', indisponible aujourd\'hui' : `, ${euros(a.aujourdhui)} aujourd'hui`}.`;
+
+  return `<figure class="historique${exemple ? ' exemple' : ''}">
+<div class="historique-haut">
+  <div><strong>Meilleur prix, livraison comprise</strong><span>${nbJours > 60 ? `${Math.round(nbJours / 30)} derniers mois` : `${nbJours} derniers jours`}${exemple ? ' · exemple' : ''}</span></div>
+  <div class="historique-prix">${badge}${a.aujourdhui === null ? '' : `<strong>${esc(euros(a.aujourdhui))}</strong>`}</div>
+</div>
+<div class="courbe-cadre" role="img" aria-label="${esc(resume)}">
+<svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">${lignes}${bandes}<path class="aire" d="${surface}"/><path class="courbe" d="${trace}"/><line class="ligne-habituel" x1="0" x2="1000" y1="${r(Y(habituel))}" y2="${r(Y(habituel))}"/></svg>
+${point}${etiquettes}
+<div class="axe-dates" aria-hidden="true">${axeDates}</div>
+</div>
+<figcaption>${exemple ? '<strong>Exemple :</strong> cette courbe est inventée pour la démonstration. ' : ''}Prix le plus bas : <strong>${euros(plusBas.prix)}</strong> le ${esc(longJour(plusBas))}. Prix habituel : <strong>${euros(habituel)}</strong> (prix médian des jours en stock).${pic ? ` Le prix est monté à ${euros(pic.prix)} pendant ${pic.jours} jour${pic.jours > 1 ? 's' : ''} : une « promotion » calculée depuis ce prix gonflé serait trompeuse.` : ''}</figcaption>
 </figure>`;
 }
 
@@ -430,7 +593,7 @@ ${pourEtContre(p.criteres)}
 ${tableauOffres(produit.offres)}
 
 <h2>Historique des prix</h2>
-${historiquePrix(points, demo)}
+${historiquePrix(points, demo, { prixActuel: p.meilleureOffre?.prixTotal ?? null, graine: produit.id })}
 
 <h2>Analyse détaillée de la note</h2>
 <p>${ecran ? 'Notes calculées pour un usage polyvalent. ' : ''}<a href="methode.html">Comment sont-elles calculées ?</a></p>
@@ -650,6 +813,23 @@ ${classement(c.resultats, ficheDe, vide)}`);
       }));
   }
 
+  // Toutes les catégories, rangées par famille (les catégories sans famille connue vont dans « Autres »)
+  if (categories.length > 1) {
+    const familles = moteur.FAMILLES ?? [];
+    const rangees = new Set(familles.flatMap(([, ids]) => ids));
+    const groupes = [...familles, ['Autres', categories.map((c) => c.id).filter((id) => !rangees.has(id))]]
+      .map(([nom, ids]) => [nom, ids.map((id) => categories.find((c) => c.id === id)).filter(Boolean)])
+      .filter(([, liste]) => liste.length);
+    const nbDe = (c) => catalogue.filter((p) => moteur.categorieDe(p) === c.id).length;
+    ajouter('categories.html', 'Toutes les catégories', 'Toutes les catégories de produits notés sur 10 par Compara.',
+      `<h1>Toutes les catégories</h1>
+<p class="intro">Chaque produit est comparé seulement aux produits de sa catégorie.</p>
+${groupes.map(([nom, liste]) => `<section class="famille">
+<h2>${esc(nom)}</h2>
+<ul class="liste-categories">${liste.map((c) => `<li><a href="${c.fichier}">${esc(c.nom)}</a> <small>${nbDe(c)} produit${nbDe(c) > 1 ? 's' : ''}</small></li>`).join('')}</ul>
+</section>`).join('\n')}`);
+  }
+
   ajouter('methode.html', 'Méthode de notation', 'Comment les produits sont notés sur 10, d\'où viennent les données et comment fonctionnent les liens affiliés.', pageMethode(moteur));
   ajouter('extension.html', 'Extension Chrome', 'Voir la note d\'un produit directement sur la page de la boutique, avec l\'extension Chrome Compara.', pageExtension());
   ajouter('confidentialite.html', 'Politique de confidentialité', 'Données personnelles : ce que font ce site et l\'extension Chrome Compara.', pageConfidentialite());
@@ -658,5 +838,5 @@ ${classement(c.resultats, ficheDe, vide)}`);
   return fichiers;
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { construireSite, fichesDuCatalogue, slug };
-else globalThis.ConstruireSite = { construireSite, fichesDuCatalogue, slug };
+if (typeof module !== 'undefined' && module.exports) module.exports = { construireSite, fichesDuCatalogue, slug, analyserHistorique };
+else globalThis.ConstruireSite = { construireSite, fichesDuCatalogue, slug, analyserHistorique };

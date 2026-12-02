@@ -48,7 +48,33 @@ const CATEGORIES = {
   bricolage: 'Bricolage et jardin',
   sport: 'Équipement sportif',
   maison: 'Maison',
+  photo: 'Photo et vidéo',
+  musique: 'Instruments de musique',
+  outdoor: 'Camping et randonnée',
+  mode: 'Mode et vêtements',
+  chaussures: 'Chaussures et maroquinerie',
+  beaute: 'Beauté et parfums',
+  bijoux: 'Bijoux et montres',
+  alimentation: 'Alimentation et épicerie',
+  sante: 'Santé et bien-être',
+  puericulture: 'Puériculture',
+  jouets: 'Jouets et jeux',
+  'loisirs-creatifs': 'Loisirs créatifs et collection',
+  livres: 'Livres et papeterie',
+  animalerie: 'Animalerie',
+  auto: 'Auto et moto',
 };
+
+// Familles de catégories, pour la page « Toutes les catégories » (ordre d'affichage)
+const FAMILLES = [
+  ['High-tech', ['ecran', 'tv', 'informatique', 'telephonie', 'audio', 'photo']],
+  ['Jeux et loisirs', ['jeu-video', 'console', 'jouets', 'loisirs-creatifs', 'musique', 'livres']],
+  ['Maison', ['electromenager', 'mobilier', 'maison', 'bricolage']],
+  ['Mode et beauté', ['mode', 'chaussures', 'beaute', 'bijoux']],
+  ['Sport et plein air', ['sport', 'outdoor']],
+  ['Famille, santé et animaux', ['puericulture', 'sante', 'animalerie', 'alimentation']],
+  ['Auto et moto', ['auto']],
+];
 
 // Caractéristiques comparées sur le site, par catégorie : [clé dans `specs`, nom affiché, unité].
 // Elles ne changent pas la note (sauf pour les écrans) : elles servent à comparer des produits proches.
@@ -69,6 +95,36 @@ const CARACTERISTIQUES = {
   informatique: [['marque', 'Marque'], ['type', 'Type'], ['processeur', 'Processeur'], ['memoireGo', 'Mémoire vive', 'Go'],
     ['stockageGo', 'Stockage', 'Go'], ['ecranPouces', 'Écran', 'pouces'], ['autonomieH', 'Autonomie', 'h'], ['systeme', 'Système'],
     ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  photo: [['marque', 'Marque'], ['type', 'Type'], ['capteurMpx', 'Capteur', 'Mpx'], ['video', 'Vidéo'], ['zoom', 'Zoom'],
+    ['stabilisation', 'Stabilisation'], ['autonomieVues', 'Autonomie', 'photos'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  musique: [['marque', 'Marque'], ['type', 'Type'], ['niveau', 'Niveau'], ['matiere', 'Matière'], ['touchesOuCordes', 'Touches ou cordes'],
+    ['accessoires', 'Fourni avec'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  outdoor: [['marque', 'Marque'], ['type', 'Type'], ['places', 'Places'], ['saison', 'Saison'], ['impermeabiliteMm', 'Imperméabilité', 'mm'],
+    ['temperatureConfortC', 'Température de confort', '°C'], ['dimensionsCm', 'Dimensions', 'cm'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  mode: [['marque', 'Marque'], ['type', 'Type'], ['matiere', 'Matière'], ['coupe', 'Coupe'], ['tailles', 'Tailles'], ['couleur', 'Couleur'],
+    ['entretien', 'Entretien'], ['origine', 'Fabrication']],
+  chaussures: [['marque', 'Marque'], ['type', 'Type'], ['matiere', 'Matière'], ['semelle', 'Semelle'], ['pointures', 'Pointures'],
+    ['couleur', 'Couleur'], ['impermeable', 'Imperméable'], ['origine', 'Fabrication']],
+  beaute: [['marque', 'Marque'], ['type', 'Type'], ['contenanceMl', 'Contenance', 'ml'], ['typePeau', 'Pour'], ['composition', 'Composition'],
+    ['parfum', 'Parfum'], ['origine', 'Fabrication']],
+  bijoux: [['marque', 'Marque'], ['type', 'Type'], ['matiere', 'Matière'], ['pierre', 'Pierre'], ['mouvement', 'Mouvement'],
+    ['etancheiteM', 'Étanchéité', 'm'], ['dimensionsCm', 'Dimensions', 'cm'], ['garantieAns', 'Garantie', 'an']],
+  alimentation: [['marque', 'Marque'], ['type', 'Type'], ['poidsNetG', 'Poids net', 'g'], ['label', 'Label'], ['origine', 'Origine'],
+    ['conservation', 'Conservation'], ['nutriscore', 'Nutri-Score']],
+  sante: [['marque', 'Marque'], ['type', 'Type'], ['usage', 'Usage'], ['certification', 'Certification'], ['alimentation', 'Alimentation'],
+    ['contenance', 'Contenance'], ['garantieAns', 'Garantie', 'an']],
+  puericulture: [['marque', 'Marque'], ['type', 'Type'], ['ageMois', 'Âge', 'mois'], ['poidsMaxKg', 'Poids maximal de l\'enfant', 'kg'],
+    ['norme', 'Norme'], ['pliage', 'Pliage'], ['poidsKg', 'Poids', 'kg'], ['garantieAns', 'Garantie', 'an']],
+  jouets: [['marque', 'Marque'], ['type', 'Type'], ['ageMin', 'Âge minimum', 'ans'], ['joueurs', 'Joueurs'], ['pieces', 'Pièces'],
+    ['piles', 'Piles'], ['dimensionsCm', 'Dimensions', 'cm'], ['garantieAns', 'Garantie', 'an']],
+  'loisirs-creatifs': [['marque', 'Marque'], ['type', 'Type'], ['contenu', 'Contenu'], ['ageMin', 'Âge minimum', 'ans'], ['niveau', 'Niveau'],
+    ['dimensionsCm', 'Dimensions', 'cm']],
+  livres: [['marque', 'Éditeur'], ['type', 'Type'], ['auteur', 'Auteur'], ['pages', 'Pages'], ['format', 'Format'], ['langue', 'Langue'],
+    ['parution', 'Parution']],
+  animalerie: [['marque', 'Marque'], ['type', 'Type'], ['animal', 'Pour'], ['age', 'Âge'], ['poidsNetKg', 'Poids net', 'kg'],
+    ['composition', 'Composition'], ['origine', 'Fabrication']],
+  auto: [['marque', 'Marque'], ['type', 'Type'], ['compatibilite', 'Compatibilité'], ['dimensions', 'Dimensions'], ['norme', 'Norme'],
+    ['saison', 'Saison'], ['garantieAns', 'Garantie', 'an']],
 };
 // Toutes les autres catégories (audio, jeux vidéo…)
 const CARACTERISTIQUES_COMMUNES = [['marque', 'Marque'], ['type', 'Type'], ['couleur', 'Couleur'], ['dimensionsCm', 'Dimensions', 'cm'],
@@ -559,6 +615,6 @@ function categoriesDu(catalogue) {
 
 // Node.js : require(). Extension Chrome (script classique) : globalThis.MoteurScore.
 const API = { evaluer, classer, similaires, meilleureOffre, categorieDe, nomCategorie, categoriesDu, avecQualite,
-  niveauNote, NIVEAUX, CATEGORIES, caracteristiquesDe, POIDS_PAR_USAGE, POIDS_GENERIQUE, LEXIQUE };
+  niveauNote, NIVEAUX, CATEGORIES, FAMILLES, caracteristiquesDe, POIDS_PAR_USAGE, POIDS_GENERIQUE, LEXIQUE };
 if (typeof module !== 'undefined' && module.exports) module.exports = API;
 else globalThis.MoteurScore = API;

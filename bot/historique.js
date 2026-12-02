@@ -13,11 +13,11 @@ const JOUR = /^\d{4}-\d{2}-\d{2}$/;
 // Clé d'un produit : son code-barres (stable d'un jour à l'autre), sinon son identifiant
 const cleHistorique = (produit) => String(produit.ean || produit.id);
 
+// Un point : { date, prix } (meilleur prix du jour) ou { date, indispo: true } (aucune boutique suivie ne l'avait en stock)
 function pointsValides(liste) {
-  return Array.isArray(liste)
-    ? liste.filter((p) => p && JOUR.test(p.date) && typeof p.prix === 'number' && Number.isFinite(p.prix) && p.prix > 0)
-      .map((p) => ({ date: p.date, prix: p.prix }))
-    : [];
+  if (!Array.isArray(liste)) return [];
+  return liste.filter((p) => p && JOUR.test(p.date) && (p.indispo === true || (typeof p.prix === 'number' && Number.isFinite(p.prix) && p.prix > 0)))
+    .map((p) => (p.indispo === true ? { date: p.date, indispo: true } : { date: p.date, prix: p.prix }));
 }
 
 function mettreAJourHistorique(ancien, catalogue, revendeurs, moteur, date) {
@@ -29,12 +29,20 @@ function mettreAJourHistorique(ancien, catalogue, revendeurs, moteur, date) {
     const points = pointsValides(liste).filter((p) => p.date >= limite && p.date !== jour);
     if (points.length) produits[cle] = points;
   }
+  const vusAujourdhui = new Set();
   for (const p of catalogue) {
     const offre = moteur.meilleureOffre(p, revendeurs);
     if (!offre) continue;
     const cle = cleHistorique(p);
+    vusAujourdhui.add(cle);
     produits[cle] = [...(produits[cle] || []), { date: jour, prix: offre.prixTotal }]
       .sort((a, b) => a.date.localeCompare(b.date));
+  }
+  // Produit déjà suivi mais plus aucune offre en stock aujourd'hui : on note la rupture (affichée sur la courbe)
+  for (const [cle, points] of Object.entries(produits)) {
+    if (vusAujourdhui.has(cle)) continue;
+    if (!points.some((pt) => !pt.indispo)) { delete produits[cle]; continue; } // que des ruptures : rien à montrer
+    produits[cle] = [...points, { date: jour, indispo: true }];
   }
   return { version: 1, majLe: date.toISOString(), produits };
 }
