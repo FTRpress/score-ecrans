@@ -8,6 +8,11 @@ on:
   schedule:
     - cron: '0 5 * * *'   # chaque jour vers 6 h (heure de Paris en hiver)
   workflow_dispatch:       # bouton « Run workflow » pour le lancer à la main
+    inputs:
+      apercu:
+        description: 'Aperçu seulement : construire le site sans le publier'
+        type: boolean
+        default: false
   push:
     branches: [main]       # après chaque modification des fichiers
 
@@ -33,19 +38,31 @@ jobs:
           node test-adaptateur.js
           node bot/test-bot.js
           node test-noter.js
+          node bot/test-catalogue.js
       - name: Collecte et calcul des notes
         run: node bot/collecter.js _site
+        timeout-minutes: 40
         env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          FLUX_AWIN: ${{ secrets.FLUX_AWIN }}
           FLUX_FNAC: ${{ secrets.FLUX_FNAC }}
           FLUX_DARTY: ${{ secrets.FLUX_DARTY }}
           FLUX_BOULANGER: ${{ secrets.FLUX_BOULANGER }}
           FLUX_LDLC: ${{ secrets.FLUX_LDLC }}
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !inputs.apercu }}
         with:
           path: _site
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.apercu }}
+        with:
+          name: apercu-site
+          path: _site
+          retention-days: 3
 
   publier:
     needs: collecter
+    if: ${{ !inputs.apercu }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

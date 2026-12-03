@@ -20,6 +20,8 @@ const exemple = require('../donnees-exemple');
 const { construireSite } = require('../site/construire-site');
 const { preparer } = require('./preparer');
 const { mettreAJourHistorique } = require('./historique');
+const { creerLecteurCsv, creerSelection } = require('./catalogue-awin');
+const { Readable, pipeline } = require('stream');
 
 // Notre propre site : l'historique des prix publié la veille
 const URL_HISTORIQUE = 'https://ftrpress.github.io/score-ecrans/historique.json';
@@ -51,15 +53,73 @@ async function telecharger(url) {
   return octets.toString('utf8').replace(/^﻿/, '');
 }
 
+// Catalogue Awin (toutes les boutiques acceptées dans un seul flux, plusieurs centaines de Mo) :
+// lu morceau par morceau, sans jamais garder le fichier entier en mémoire.
+const TAILLE_MAX_CATALOGUE = 4 * 1024 * 1024 * 1024; // 4 Go une fois décompressé
+const DELAI_MAX_CATALOGUE_MS = 25 * 60 * 1000;
+
+async function lireCatalogue(url, source) {
+  if (!/^https:\/\//.test(url)) throw new Error('adresse non https');
+  const reponse = await fetch(url, { signal: AbortSignal.timeout(DELAI_MAX_CATALOGUE_MS), headers: { 'User-Agent': 'compara-bot' } });
+  if (!reponse.ok) throw new Error(`réponse ${reponse.status}`);
+  const brut = Readable.fromWeb(reponse.body);
+  const iterateur = brut[Symbol.asyncIterator]();
+  const premier = await iterateur.next();
+  if (premier.done) throw new Error('flux vide');
+  if (premier.value[0] === 0x50 && premier.value[1] === 0x4b) throw new Error('format ZIP : choisir « gzip » dans Awin');
+  const reste = Readable.from((async function* () {
+    yield premier.value;
+    for (;;) { const r = await iterateur.next(); if (r.done) return; yield r.value; }
+  })());
+  const estGzip = premier.value[0] === 0x1f && premier.value[1] === 0x8b;
+  const flux = estGzip ? pipeline(reste, zlib.createGunzip(), () => {}) : reste;
+
+  const selection = creerSelection({ maxParRubrique: source.maxParRubrique, boutiquesExclues: source.boutiquesExclues });
+  const lecteur = creerLecteurCsv(selection.ligne, source.separateur || ',');
+  const decodeur = new TextDecoder('utf-8');
+  let total = 0;
+  for await (const morceau of flux) {
+    total += morceau.length;
+    if (total > TAILLE_MAX_CATALOGUE) throw new Error('fichier trop gros');
+    lecteur.ecrire(decodeur.decode(morceau, { stream: true }));
+  }
+  lecteur.ecrire(decodeur.decode());
+  lecteur.finir();
+  return selection.resultat();
+}
+
 async function principal() {
   const sortie = path.resolve(process.argv[2] || path.join(RACINE, '_site'));
   const sources = lireJson('sources.json').programmes;
 
   // Seuls les flux dont le secret est rempli sont téléchargés. L'adresse (qui contient la clé) n'est jamais affichée.
   const telechargements = {};
+  const fichesCatalogue = {};
+  const sourcesUtilisees = [];
   for (const s of sources) {
     const url = process.env[s.secret];
-    if (!url) continue;
+    if (!url) { sourcesUtilisees.push(s); continue; }
+    if (s.type === 'catalogue-awin') {
+      try {
+        const r = await lireCatalogue(url.trim(), s);
+        const collecteLe = new Date().toISOString();
+        const c = r.compte;
+        console.log(`${s.boutique} : ${c.lignes} produits lus, ${c.gardees} gardés avant tri (écartés : ${c.horsStock} hors stock, `
+          + `${c.sansEan} sans code-barres, ${c.sansRubrique} sans rubrique reconnue, ${c.autres} autres).`);
+        console.log(`  Par rubrique : ${Object.entries(r.resume).map(([k, n]) => `${k} ${n}`).join(', ')}.`);
+        console.log(`  ${r.boutiques.length} boutique(s) : ${r.boutiques.map((b) => b.boutique).join(', ')}.`);
+        for (const b of r.boutiques) {
+          sourcesUtilisees.push({ boutique: b.boutique, vendeur: s.vendeur });
+          telechargements[b.boutique] = { csv: b.csv, collecteLe };
+        }
+        Object.assign(fichesCatalogue, r.fiches);
+      } catch (e) {
+        sourcesUtilisees.push(s);
+        telechargements[s.boutique] = { erreur: e.message };
+      }
+      continue;
+    }
+    sourcesUtilisees.push(s);
     try {
       telechargements[s.boutique] = { csv: await telecharger(url.trim()), collecteLe: new Date().toISOString() };
       console.log(`${s.boutique} : flux téléchargé.`);
@@ -69,8 +129,9 @@ async function principal() {
   }
 
   const resultat = preparer({
-    sources, telechargements,
-    produits: lireJson('produits.json').produits,
+    sources: sourcesUtilisees, telechargements,
+    // Les fiches écrites à la main (donnees/produits.json) passent avant celles tirées du catalogue
+    produits: { ...fichesCatalogue, ...lireJson('produits.json').produits },
     avis: lireJson('avis.json').avis,
     revendeurs: lireJson('revendeurs.json').revendeurs,
     moment: lireJson('moment.json'),
